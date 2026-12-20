@@ -1,0 +1,28 @@
+# Empêche la mise en pause du projet Supabase gratuit (pause après 7 jours sans activité)
+# en faisant une petite requête chaque jour, même si personne n'utilise l'application.
+name: Maintien Supabase actif
+
+on:
+  schedule:
+    - cron: "17 3 * * *"   # chaque jour vers 4 h 17 (heure de Bruxelles en hiver)
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Requête à la base (clé publique, aucune donnée lue grâce aux règles de sécurité)
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://padlbaqbjbssuzlrgwnr.supabase.co/rest/v1/regles?select=cle&limit=1" \
+            -H "apikey: sb_publishable_fl8zhx9MEau8DR7lsKuiCA_5FTcj9M1")
+          echo "Réponse Supabase : $code"
+          test "$code" = "200"
+      - name: Garde ce rappel actif (GitHub coupe les tâches planifiées après 60 jours sans modification du dépôt)
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/maintien-supabase.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
