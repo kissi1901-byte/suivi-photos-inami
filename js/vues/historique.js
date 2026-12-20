@@ -2,7 +2,7 @@
 import { sb, ok, esc, fmtDT, nomPatient, nomProfil, MOTIFS, STATUTS_COMM, EVOLUTION } from "../core.js";
 
 const TABLES = { patients: "Patient", plaies: "Plaie", photos: "Photo", medecins: "Médecin", soins: "Soin", evaluations: "Évaluation", traitements: "Traitement",
-  avis: "Avis médical", communications: "Communication", documents: "Document", regles: "Règle INAMI", profils: "Utilisateur", prises_en_charge: "Prise en charge", obligations: "Obligation" };
+  avis: "Avis médical", communications: "Communication", documents: "Document", regles: "Règle INAMI", profils: "Utilisateur", agenda: "Agenda", prises_en_charge: "Prise en charge", obligations: "Obligation" };
 const ACTIONS = { insert: "Ajout", update: "Modification", delete: "Suppression", consultation: "Consultation" };
 
 function resume(h) {

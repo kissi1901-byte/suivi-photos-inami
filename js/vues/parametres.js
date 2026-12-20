@@ -26,7 +26,7 @@ export async function afficher(el) {
     <div class="card">
       <p>${!pushOk ? "Les notifications ne sont pas disponibles sur ce navigateur. Installe l'app sur l'écran d'accueil (menu ⋮ de Chrome, « Ajouter à l'écran d'accueil »)."
         : Notification.permission === "denied" ? "Les notifications sont bloquées : autorise-les dans les réglages du navigateur."
-        : actif ? "Notifications actives sur cet appareil. Un récapitulatif arrive chaque matin vers 7 h." : "Notifications désactivées sur cet appareil."}</p>
+        : actif ? "Notifications actives sur cet appareil. Un récapitulatif (agenda du jour, photos, échéances) arrive chaque matin vers 6 h." : "Notifications désactivées sur cet appareil."}</p>
       ${pushOk && Notification.permission !== "denied" ? `<div class="row"><button id="pushT">${actif ? "Désactiver sur cet appareil" : "Activer sur cet appareil"}</button>${actif ? `<button id="pushTest" class="ghost">Envoyer une notification de test</button>` : ""}</div>` : ""}
       <form id="pref" class="form">
         <label class="radio"><input type="checkbox" name="notif_photos" ${p.notif_photos ? "checked" : ""}> Photos à réaliser, manquantes ou en retard, échéances 14 jours et 6 semaines</label>

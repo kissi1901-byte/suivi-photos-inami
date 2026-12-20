@@ -11,6 +11,7 @@ const VUES = {
   plaie: () => import("./vues/plaie.js"),
   photo: () => import("./vues/photo.js"),
   envois: () => import("./vues/envois.js"),
+  agenda: () => import("./vues/agenda.js"),
   echeances: () => import("./vues/echeances.js"),
   secretariat: () => import("./vues/secretariat.js"),
   communication: () => import("./vues/communication.js"),
@@ -22,6 +23,7 @@ const VUES = {
 // Menu principal (cahier des charges, étape 11)
 const MENU = [
   { v: "tableau", l: "Tableau de bord", roles: ["admin", "infirmier", "secretariat"] },
+  { v: "agenda", l: "Agenda", roles: ["admin", "infirmier", "secretariat"] },
   { v: "patients", l: "Patients", roles: ["admin", "infirmier", "secretariat"] },
   { v: "medecins", l: "Médecins", roles: ["admin", "infirmier", "secretariat"] },
   { v: "plaies", l: "Plaies", roles: ["admin", "infirmier", "secretariat"] },
@@ -34,12 +36,13 @@ const MENU = [
   { v: "parametres", l: "Paramètres", roles: ["admin", "infirmier", "secretariat"] },
 ];
 const BAS = {
-  admin: ["tableau", "patients", "photo", "echeances", "secretariat"],
-  infirmier: ["tableau", "patients", "photo", "echeances", "secretariat"],
-  secretariat: ["tableau", "secretariat", "patients", "echeances", "historique"],
+  admin: ["tableau", "patients", "photo", "agenda", "secretariat"],
+  infirmier: ["tableau", "patients", "photo", "agenda", "echeances"],
+  secretariat: ["tableau", "agenda", "secretariat", "patients", "echeances"],
 };
-const COURT = { tableau: "Accueil", patients: "Patients", photo: "Photo", echeances: "Échéances", secretariat: "Secrétariat", historique: "Historique" };
+const COURT = { agenda: "Agenda", tableau: "Accueil", patients: "Patients", photo: "Photo", echeances: "Échéances", secretariat: "Secrétariat", historique: "Historique" };
 const ICONES = {
+  agenda: "M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V9h14v11ZM7 11h5v5H7v-5Z",
   tableau: "M3 13h8V3H3v10Zm0 8h8v-6H3v6Zm10 0h8V11h-8v10Zm0-18v6h8V3h-8Z",
   patients: "M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3Zm0 2c-2.7 0-8 1.3-8 4v3h8v-3c0-1 .4-2 1.2-2.8A11 11 0 0 0 8 13Zm8 0c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4Z",
   photo: "M9 3 7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9Zm3 15a5 5 0 1 1 5-5 5 5 0 0 1-5 5Z",

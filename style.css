@@ -177,3 +177,4 @@ dialog::backdrop{background:#0009}
 .bar>.row{flex-shrink:0;flex-wrap:nowrap}.brand{min-width:0}.brand span{overflow:hidden;text-overflow:ellipsis}
 [hidden]{display:none!important}
 .time-h{grid-column:1/-1;margin:12px 0 0;color:var(--blue);font-size:15px;border-left:4px solid var(--blue);padding-left:8px}
+.t-blue{color:var(--blue)}

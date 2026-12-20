@@ -1,4 +1,4 @@
-// Rappels quotidiens (pg_cron, 7 h heure de Bruxelles) et notification de test.
+// Rappels quotidiens (pg_cron, 6 h heure de Bruxelles, avec l'agenda du jour) et notification de test.
 // Crée les notifications dans l'application et envoie un récapitulatif push à chaque membre de l'équipe.
 // Aucun document médical n'est envoyé : seulement des rappels internes.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
@@ -53,11 +53,11 @@ Deno.serve(async (req) => {
 
   const heure = Number(new Intl.DateTimeFormat("fr-BE", { timeZone: "Europe/Brussels", hour: "numeric", hour12: false }).format(new Date()));
   const force = new URL(req.url).searchParams.get("force") === "1";
-  if (heure !== 7 && !force) return json({ skipped: true, heure });
+  if (heure !== 6 && !force) return json({ skipped: true, heure });
   const today = aujourdHui();
 
   await admin.rpc("recalculer_toutes_obligations");
-  const [{ data: profils }, { data: obl }, { data: comms }, { data: patients }, { data: plaies }, { data: rappels }, { data: subs }] = await Promise.all([
+  const [{ data: profils }, { data: obl }, { data: comms }, { data: patients }, { data: plaies }, { data: rappels }, { data: subs }, { data: agenda }] = await Promise.all([
     admin.from("profils").select("*").eq("actif", true).in("role", ["admin", "infirmier", "secretariat"]),
     admin.from("v_obligations").select("*").in("statut", ["en_retard", "a_realiser", "a_venir"]),
     admin.from("communications").select("id,plaie_id,patient_id,motif,statut"),
@@ -65,6 +65,7 @@ Deno.serve(async (req) => {
     admin.from("plaies").select("id,patient_id,localisation,date_fin,archive,type_plaie"),
     admin.from("rappels").select("*").eq("fait", false).lte("date_rappel", today),
     admin.from("push_subscriptions").select("*"),
+    admin.from("agenda").select("*").eq("date_rdv", today).eq("statut", "prevu").order("heure", { nullsFirst: false }),
   ]);
   const pat = new Map((patients || []).map((p) => [p.id, p]));
   const pl = new Map((plaies || []).map((w) => [w.id, w]));
@@ -75,9 +76,25 @@ Deno.serve(async (req) => {
     return u.role === "admin" || !p?.infirmier_responsable_id || p.infirmier_responsable_id === u.user_id;
   };
 
+  const prenom = (id: string) => { const p = (profils || []).find((x) => x.user_id === id); return p ? (p.prenom || p.nom || p.email) : "?"; };
+  const hh = (h: string | null) => h ? h.slice(0, 5).replace(":", "h") : "";
+
   let total = 0, notifs = 0;
   for (const u of profils || []) {
     const items: Notif[] = [];
+    // Agenda : chaque employé reçoit ses passages du jour ; l'administrateur reçoit en plus le planning de toute l'équipe
+    const miens = (agenda || []).filter((a) => a.employe_id === u.user_id);
+    if (miens.length) items.push({ titre: `Agenda : ${miens.length} passage(s) aujourd'hui`,
+      corps: miens.map((a) => `${hh(a.heure)} ${a.patient_id ? nom(pat.get(a.patient_id)) : a.titre}`.trim()).join(", "), lien: "#/agenda" });
+    if (u.role === "admin") {
+      const autres = (agenda || []).filter((a) => a.employe_id !== u.user_id);
+      if (autres.length) {
+        const parEmp = new Map<string, number>();
+        for (const a of autres) parEmp.set(a.employe_id, (parEmp.get(a.employe_id) || 0) + 1);
+        items.push({ titre: `Équipe : ${autres.length} passage(s) planifié(s) aujourd'hui`,
+          corps: [...parEmp].map(([id, n]) => `${prenom(id)} ${n}`).join(", "), lien: "#/agenda" });
+      }
+    }
     const soignant = u.role === "admin" || u.role === "infirmier";
     if (soignant && u.notif_photos) {
       for (const o of (obl || []).filter((o) => o.nature !== "communication" && actif(o.patient_id) && concerne(u, o.patient_id) && diffDays(o.date_prevue, today) <= u.jours_alerte)) {

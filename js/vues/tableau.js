@@ -5,8 +5,12 @@ import { diffDays, jour } from "../../schedule.js";
 import { pushOk, pushActif, activerPush } from "../notifications.js";
 
 export async function afficher(el) {
-  const [d, nbPdf] = await Promise.all([chargerTout(),
-    estAdmin() ? sb.from("documents").select("id", { count: "exact", head: true }).eq("type", "pdf_photo").then((r) => r.count || 0).catch(() => 0) : 0]);
+  const { passagesDuJour, hh } = await import("./agenda.js");
+  const [d, nbPdf, passages] = await Promise.all([chargerTout(),
+    estAdmin() ? sb.from("documents").select("id", { count: "exact", head: true }).eq("type", "pdf_photo").then((r) => r.count || 0).catch(() => 0) : 0,
+    passagesDuJour()]);
+  const mesPassages = passages.filter((a) => a.employe_id === ctx.user.id);
+  const autresPassages = passages.filter((a) => a.employe_id !== ctx.user.id);
   const auj = today();
   const pat = (id) => d.patients.find((p) => p.id === id);
   const plaie = (id) => d.plaies.find((w) => w.id === id);
@@ -61,6 +65,9 @@ export async function afficher(el) {
         ${peutSoigner() ? `<a class="btn cam-btn" href="#/photo">PRENDRE UNE PHOTO</a>` : ""}`}
     </div>
     ${nbPdf ? `<a class="alerte orange" href="#/envois"><span class="corps"><b>${nbPdf} PDF de photo à envoyer</b><br><small>Télécharge-les puis supprime-les une fois envoyés</small></span></a>` : ""}
+    ${mesPassages.length || (ctx.role !== "infirmier" && autresPassages.length) ? `<h2>Agenda du jour</h2>
+      ${mesPassages.map((a) => { const p = pat(a.patient_id); return `<a class="alerte ${a.statut === "fait" ? "green" : "blue"}" href="#/agenda"><span class="corps"><b>${esc(hh(a.heure) || "Heure libre")}</b> · ${esc(p ? nomPatient(p) : a.titre)}${p ? ` · ${esc(a.titre)}` : ""}${a.adresse ? `<br><small>${esc(a.adresse)}</small>` : ""}${a.statut === "fait" ? "<br><small>Fait</small>" : ""}</span></a>`; }).join("")}
+      ${ctx.role !== "infirmier" && autresPassages.length ? `<a class="alerte blue" href="#/agenda"><span class="corps"><b>Équipe : ${autresPassages.length} autre(s) passage(s) aujourd'hui</b><br><small>Voir l'agenda</small></span></a>` : ""}` : ""}
     <div id="pushBanner" class="banner" hidden><p>Active les notifications pour être averti(e) chaque matin des photos et des échéances.</p><button id="pushOn" class="primary small">Activer</button></div>
 
     <h2>Vue d'ensemble</h2>
