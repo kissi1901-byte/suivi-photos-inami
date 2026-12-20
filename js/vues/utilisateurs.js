@@ -1,5 +1,31 @@
 // Étape 10 – Utilisateurs et rôles (administrateur)
-import { sb, ok, esc, toast, erreur, ctx, estAdmin, ROLES, fmtD, dialogueForm } from "../core.js";
+import { sb, ok, esc, toast, erreur, ctx, estAdmin, ROLES, fmtD, dialogueForm, ouvrirDialogue, copier } from "../core.js";
+
+const ROLES_EQUIPE = { infirmier: ROLES.infirmier, secretariat: ROLES.secretariat, admin: ROLES.admin };
+const motDePasse = () => {
+  const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => a[x % a.length]).join("");
+};
+
+// Appel de la fonction serveur réservée à l'administrateur
+async function comptes(body) {
+  const { data, error } = await sb.functions.invoke("comptes", { body });
+  if (error) {
+    let m = error.message;
+    try { m = (await error.context.json()).error || m; } catch { /* message par défaut */ }
+    throw new Error(m);
+  }
+  return data;
+}
+
+function montrerIdentifiants(email, mdp, titre) {
+  const texte = `Application Suivi de plaies : ${location.origin}${location.pathname}\nE-mail : ${email}\nMot de passe : ${mdp}\nChange ton mot de passe dans Paramètres après ta première connexion.`;
+  const d = ouvrirDialogue(`<h2>${esc(titre)}</h2>
+    <p>Donne ces identifiants à la personne, de vive voix ou par SMS. Ils ne seront plus affichés ensuite.</p>
+    <pre class="card" style="white-space:pre-wrap">${esc(texte)}</pre>
+    <div class="row end"><button id="cp" class="primary">Copier</button><button class="ghost" data-close>Fermer</button></div>`);
+  d.querySelector("#cp").onclick = () => copier(texte);
+}
 
 export async function afficher(el) {
   if (!estAdmin()) { el.innerHTML = `<p>Réservé aux administrateurs.</p>`; return; }
@@ -11,7 +37,8 @@ export async function afficher(el) {
       <div><span class="pill ${p.actif ? (p.role === "en_attente" ? "orange" : "green") : "red"}">${p.actif ? ROLES[p.role] : "Désactivé"}</span></div></div>
       <button class="small" data-edit="${p.user_id}">Gérer</button></div>`;
   el.innerHTML = `<h1 class="titre">Utilisateurs</h1>
-    <p class="muted">Chaque personne crée son propre compte depuis l'écran de connexion, puis un administrateur lui attribue un rôle. Sans rôle, aucun dossier n'est accessible.</p>
+    <p class="muted">L'application est privée : seul l'administrateur crée les comptes de l'équipe. Sans rôle, aucun dossier n'est accessible.</p>
+    <button id="nouveau" class="btn primary block">+ Créer un compte employé</button>
     ${attente.length ? `<h2>En attente de validation</h2>${attente.map(carte).join("")}` : ""}
     <h2>Équipe</h2>${profils.filter((p) => !(p.role === "en_attente" && p.actif)).map(carte).join("")}
     <h2>Rôles</h2>
@@ -19,6 +46,7 @@ export async function afficher(el) {
       <dt>Infirmier</dt><dd>Patients, plaies, soins, évaluations, photos, préparation des communications.</dd>
       <dt>Secrétariat</dt><dd>Consultation des dossiers, fiches administratives et médecins, vérification et enregistrement des transmissions CareConnect.</dd></dl>`;
   el.onclick = async (e) => {
+    if (e.target.closest("#nouveau")) return creer(el);
     const b = e.target.closest("[data-edit]");
     if (!b) return;
     const p = profils.find((x) => x.user_id === b.dataset.edit);
@@ -27,10 +55,33 @@ export async function afficher(el) {
         { id: "prenom", label: "Prénom", half: true }, { id: "nom", label: "Nom", half: true },
         { id: "role", label: "Rôle", type: "radio", required: true, options: ROLES },
         { id: "actif", label: "Compte actif", type: "checkbox" },
+        ...(p.user_id !== ctx.user.id ? [{ id: "nouveau_mdp", label: "Lui donner un nouveau mot de passe (mot de passe oublié)", type: "checkbox" }] : []),
       ], p, { verifier: (x) => p.user_id === ctx.user.id && (x.role !== "admin" || !x.actif) && !profils.some((o) => o.user_id !== p.user_id && o.role === "admin" && o.actif) ? "Il doit rester au moins un administrateur actif." : null });
       if (!v) return;
-      ok(await sb.from("profils").update(v).eq("user_id", p.user_id));
+      const { nouveau_mdp, ...modif } = v;
+      ok(await sb.from("profils").update(modif).eq("user_id", p.user_id));
+      if (nouveau_mdp && p.user_id !== ctx.user.id) {
+        const mdp = motDePasse();
+        await comptes({ action: "mot_de_passe", user_id: p.user_id, mot_de_passe: mdp });
+        montrerIdentifiants(p.email, mdp, "Nouveau mot de passe");
+      }
       toast("Utilisateur mis à jour"); afficher(el);
     } catch (err) { erreur(err); }
   };
+}
+
+async function creer(el) {
+  try {
+    const v = await dialogueForm("Nouveau compte employé", [
+      { id: "prenom", label: "Prénom", half: true, required: true }, { id: "nom", label: "Nom", half: true, required: true },
+      { id: "email", label: "E-mail (sert d'identifiant)", type: "email", required: true },
+      { id: "role", label: "Rôle", type: "radio", required: true, options: ROLES_EQUIPE },
+    ], { role: "infirmier" }, { valider: "Créer le compte" });
+    if (!v) return;
+    const mdp = motDePasse();
+    await comptes({ action: "creer", ...v, mot_de_passe: mdp });
+    toast("Compte créé");
+    await afficher(el);
+    montrerIdentifiants(v.email.trim().toLowerCase(), mdp, "Compte créé");
+  } catch (err) { erreur(err); }
 }

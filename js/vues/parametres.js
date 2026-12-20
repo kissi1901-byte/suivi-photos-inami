@@ -15,6 +15,13 @@ export async function afficher(el) {
       <button class="primary">Enregistrer</button>
     </form>
 
+    <h2>Mon mot de passe</h2>
+    <form id="mdp" class="form card">
+      <label>Nouveau mot de passe<input type="password" name="mdp" minlength="8" maxlength="72" required autocomplete="new-password"></label>
+      <label>Confirmer le mot de passe<input type="password" name="mdp2" minlength="8" maxlength="72" required autocomplete="new-password"></label>
+      <button class="primary">Changer mon mot de passe</button>
+    </form>
+
     <h2>Notifications</h2>
     <div class="card">
       <p>${!pushOk ? "Les notifications ne sont pas disponibles sur ce navigateur. Installe l'app sur l'écran d'accueil (menu ⋮ de Chrome, « Ajouter à l'écran d'accueil »)."
@@ -43,6 +50,13 @@ export async function afficher(el) {
     <div class="card"><p>Télécharge une copie complète des données (hors fichiers photos) au format JSON. À conserver dans un endroit sécurisé.</p>
       <button id="export">Télécharger une sauvegarde</button></div>` : ""}`;
 
+  el.querySelector("#mdp").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    if (f.get("mdp") !== f.get("mdp2")) { toast("Les deux mots de passe ne correspondent pas"); return; }
+    try { ok(await sb.auth.updateUser({ password: f.get("mdp") })); e.target.reset(); toast("Mot de passe changé"); }
+    catch (err) { erreur(err); }
+  };
   el.querySelector("#prof").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;

@@ -137,10 +137,10 @@ table.cmp{border-collapse:collapse;font-size:14px;min-width:100%}
 table.cmp th,table.cmp td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;min-width:110px}
 table.cmp tbody th{background:var(--soft);position:sticky;left:0}
 .bars{margin:8px 0}
-.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 6em;gap:8px;align-items:center;font-size:14px;margin:4px 0}
-.bar .track{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}
-.bar .track span{display:block;height:100%;background:var(--blue)}
-.bar b{text-align:right}
+.bars .bar{display:grid;grid-template-columns:7em minmax(0,1fr) 6em;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.bars .bar .track{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}
+.bars .bar .track span{display:block;height:100%;background:var(--blue)}
+.bars .bar b{text-align:right}
 
 .cal .grille{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin-top:8px}
 .cal .grille>span{font-size:13px;color:var(--muted);font-weight:700}
@@ -175,3 +175,4 @@ dialog::backdrop{background:#0009}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(min-width:900px){#bottom a{flex-direction:row;font-size:15px;gap:8px;max-width:200px}#bottom{justify-content:center;gap:8px}}
 .bar>.row{flex-shrink:0;flex-wrap:nowrap}.brand{min-width:0}.brand span{overflow:hidden;text-overflow:ellipsis}
+[hidden]{display:none!important}
