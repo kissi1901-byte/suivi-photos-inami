@@ -55,13 +55,13 @@ export async function afficher(el) {
         { id: "prenom", label: "Prénom", half: true }, { id: "nom", label: "Nom", half: true },
         { id: "role", label: "Rôle", type: "radio", required: true, options: ROLES },
         { id: "actif", label: "Compte actif", type: "checkbox" },
-        ...(p.user_id !== ctx.user.id ? [{ id: "nouveau_mdp", label: "Lui donner un nouveau mot de passe (mot de passe oublié)", type: "checkbox" }] : []),
-      ], p, { verifier: (x) => p.user_id === ctx.user.id && (x.role !== "admin" || !x.actif) && !profils.some((o) => o.user_id !== p.user_id && o.role === "admin" && o.actif) ? "Il doit rester au moins un administrateur actif." : null });
+        ...(p.user_id !== ctx.user.id ? [{ id: "nouveau_mdp", label: "Nouveau mot de passe (mot de passe oublié)", type: "text", help: "Laisser vide pour ne pas le changer. 8 caractères minimum.", maxlength: 72 }] : []),
+      ], p, { verifier: (x) => x.nouveau_mdp && x.nouveau_mdp.length < 8 ? "Le mot de passe doit faire au moins 8 caractères." : p.user_id === ctx.user.id && (x.role !== "admin" || !x.actif) && !profils.some((o) => o.user_id !== p.user_id && o.role === "admin" && o.actif) ? "Il doit rester au moins un administrateur actif." : null });
       if (!v) return;
       const { nouveau_mdp, ...modif } = v;
       ok(await sb.from("profils").update(modif).eq("user_id", p.user_id));
       if (nouveau_mdp && p.user_id !== ctx.user.id) {
-        const mdp = motDePasse();
+        const mdp = nouveau_mdp;
         await comptes({ action: "mot_de_passe", user_id: p.user_id, mot_de_passe: mdp });
         montrerIdentifiants(p.email, mdp, "Nouveau mot de passe");
       }
@@ -75,11 +75,13 @@ async function creer(el) {
     const v = await dialogueForm("Nouveau compte employé", [
       { id: "prenom", label: "Prénom", half: true, required: true }, { id: "nom", label: "Nom", half: true, required: true },
       { id: "email", label: "E-mail (sert d'identifiant)", type: "email", required: true },
+      { id: "mot_de_passe", label: "Mot de passe", type: "text", required: true, maxlength: 72, help: "Choisis-le (8 caractères minimum) ou garde celui proposé." },
       { id: "role", label: "Rôle", type: "radio", required: true, options: ROLES_EQUIPE },
-    ], { role: "infirmier" }, { valider: "Créer le compte" });
+    ], { role: "infirmier", mot_de_passe: motDePasse() }, { valider: "Créer le compte",
+      verifier: (x) => x.mot_de_passe.length < 8 ? "Le mot de passe doit faire au moins 8 caractères." : null });
     if (!v) return;
-    const mdp = motDePasse();
-    await comptes({ action: "creer", ...v, mot_de_passe: mdp });
+    const mdp = v.mot_de_passe;
+    await comptes({ action: "creer", ...v });
     toast("Compte créé");
     await afficher(el);
     montrerIdentifiants(v.email.trim().toLowerCase(), mdp, "Compte créé");
