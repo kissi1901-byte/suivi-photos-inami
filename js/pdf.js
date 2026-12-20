@@ -202,17 +202,11 @@ export async function genererPdf(dos, auteur) {
   if (ev) {
     ligne("Date", `${fmtD(ev.date_eval)} (J${jour(w, ev.date_eval)}) – ${nomProfil(ev.infirmier_id) || ""}`);
     ligne("Dimensions", dims(ev) + (surface(ev) != null ? ` – surface ${surface(ev)} cm²` : ""));
-    ligne("Lit de la plaie", `granulation ${ev.granulation_pct ?? "?"} %, fibrine ${ev.fibrine_pct ?? "?"} %, nécrose ${ev.necrose_pct ?? "?"} %`);
-    ligne("Exsudat", EXSUDAT[ev.exsudat] || "—");
-    ligne("Odeur", ev.odeur == null ? "—" : ev.odeur ? "Présente" : "Absente");
-    ligne("Signes d'infection", ev.infection || "—");
-    ligne("Berges", ev.berges || "—");
-    ligne("Peau périphérique", ev.peau_peri || "—");
+    ligne("T – Tissu", `granulation ${ev.granulation_pct ?? "?"} %, fibrine ${ev.fibrine_pct ?? "?"} %, nécrose ${ev.necrose_pct ?? "?"} %` + (ev.time_t ? ` – ${ev.time_t}` : ""));
+    ligne("I – Infection", `${ev.infection || "—"} ; odeur ${ev.odeur == null ? "non précisée" : ev.odeur ? "présente" : "absente"}` + (ev.time_i ? ` – ${ev.time_i}` : ""));
+    ligne("M – Humidité", `exsudat ${(EXSUDAT[ev.exsudat] || "non précisé").toLowerCase()}` + (ev.time_m ? ` – ${ev.time_m}` : ""));
+    ligne("E – Berges", `${ev.berges || "—"} ; peau périphérique : ${ev.peau_peri || "—"}` + (ev.time_e ? ` – ${ev.time_e}` : ""));
     ligne("Douleur", ev.douleur != null ? `${ev.douleur}/10` : "—");
-    ligne("TIME – Tissu", ev.time_t || "—");
-    ligne("TIME – Infection", ev.time_i || "—");
-    ligne("TIME – Humidité", ev.time_m || "—");
-    ligne("TIME – Berges", ev.time_e || "—");
     ligne("Évolution", texteEvolution(ev, evPrec));
     ligne("Commentaires", ev.commentaires || "—");
   } else para("Aucune évaluation jointe.");

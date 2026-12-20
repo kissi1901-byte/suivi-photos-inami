@@ -6,8 +6,8 @@ import { jour } from "../../schedule.js";
 export function champsPlaie(creation) {
   return [
     { id: "localisation", label: "Localisation anatomique", required: true, placeholder: "ex. talon gauche", maxlength: 120 },
-    { id: "type_plaie", label: "Type de plaie", type: "select", options: TYPES_PLAIE, required: true, half: true },
-    { id: "type_plaie_autre", label: "Si autre, préciser", half: true },
+    { id: "type_plaie", label: "Type de plaie", type: "radio", options: TYPES_PLAIE, required: true },
+    { id: "type_plaie_autre", label: "Si « Autre », préciser le type" },
     { id: "date_apparition", label: "Date d'apparition", type: "date", half: true, max: today() },
     { id: "date_debut", label: "Date du premier soin (J1)", type: "date", required: true, half: true, max: today() },
     { id: "type", label: "Catégorie de soins", type: "radio", required: true, options: { simple: "Plaie simple", complexe: "Plaie complexe d'emblée" } },

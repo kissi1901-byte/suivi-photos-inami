@@ -7,27 +7,26 @@ import { jour, addDays } from "../../schedule.js";
 
 export const champsEvaluation = [
   { id: "date_eval", label: "Date de l'évaluation", type: "date", required: true, half: true, max: today() },
-  { id: "evolution", label: "Évolution", type: "select", options: EVOLUTION, half: true, vide: "Première évaluation / non précisée" },
+  { id: "evolution", label: "Évolution depuis la dernière évaluation", type: "radio", options: EVOLUTION },
   { type: "titre", label: "Dimensions (cm)" },
   { id: "longueur", label: "Longueur", type: "number", step: "0.1", min: 0, max: 200, half: true },
   { id: "largeur", label: "Largeur", type: "number", step: "0.1", min: 0, max: 200, half: true },
   { id: "profondeur", label: "Profondeur", type: "number", step: "0.1", min: 0, max: 50, half: true },
-  { type: "titre", label: "Lit de la plaie (%)" },
-  { id: "granulation_pct", label: "Tissu de granulation %", type: "number", min: 0, max: 100, half: true },
+  { type: "titre", label: "Évaluation TIME" },
+  { type: "html", html: `<h4 class="time-h">T – Tissu (lit de la plaie, %)</h4>` },
+  { id: "granulation_pct", label: "Granulation %", type: "number", min: 0, max: 100, half: true },
   { id: "fibrine_pct", label: "Fibrine %", type: "number", min: 0, max: 100, half: true },
   { id: "necrose_pct", label: "Nécrose %", type: "number", min: 0, max: 100, half: true },
-  { type: "titre", label: "Observations" },
-  { id: "exsudat", label: "Quantité d'exsudat", type: "select", options: EXSUDAT, half: true },
+  { type: "html", html: `<h4 class="time-h">I – Infection / inflammation</h4>` },
+  { id: "infection", label: "Signes d'infection", placeholder: "ex. aucun, rougeur, chaleur, œdème, fièvre" },
   { id: "odeur", label: "Présence d'odeur", type: "checkbox" },
-  { id: "infection", label: "Signes éventuels d'infection", placeholder: "ex. rougeur, chaleur, œdème, fièvre" },
-  { id: "berges", label: "État des berges", placeholder: "ex. macérées, décollées, régulières" },
-  { id: "peau_peri", label: "État de la peau périphérique", placeholder: "ex. saine, eczéma, macération" },
+  { type: "html", html: `<h4 class="time-h">M – Humidité</h4>` },
+  { id: "exsudat", label: "Quantité d'exsudat", type: "radio", options: EXSUDAT },
+  { type: "html", html: `<h4 class="time-h">E – Berges et peau</h4>` },
+  { id: "berges", label: "État des berges / épidermisation", placeholder: "ex. régulières, macérées, décollées" },
+  { id: "peau_peri", label: "Peau périphérique", placeholder: "ex. saine, eczéma, macération" },
+  { type: "titre", label: "Autres" },
   { id: "douleur", label: "Douleur (0 à 10)", type: "number", min: 0, max: 10, half: true },
-  { type: "titre", label: "Évaluation TIME" },
-  { id: "time_t", label: "T – Tissu (non viable, déficient)" },
-  { id: "time_i", label: "I – Infection / inflammation" },
-  { id: "time_m", label: "M – Moisture (humidité)" },
-  { id: "time_e", label: "E – Edge (berges, épidermisation)" },
   { id: "commentaires", label: "Commentaires infirmiers", type: "textarea" },
 ];
 
@@ -127,10 +126,10 @@ export async function afficher(el, id) {
         ${avecS.length ? `<h3>Évolution de la surface (longueur × largeur)</h3><div class="bars">${avecS.map((e) =>
           `<div class="bar"><span class="lab">${fmt(e.date_eval)}</span><span class="track"><span style="width:${(surface(e) / maxS) * 100}%"></span></span><b>${surface(e)} cm²</b></div>`).join("")}</div>` : ""}
         ${evaluations.length ? `<div class="scroll"><table class="cmp"><thead><tr><th>Date</th>${evaluations.map((e) => `<th>${fmtD(e.date_eval)}</th>`).join("")}</tr></thead><tbody>
-          ${[["Dimensions", dims], ["Granulation", (e) => e.granulation_pct != null ? e.granulation_pct + " %" : "—"], ["Fibrine", (e) => e.fibrine_pct != null ? e.fibrine_pct + " %" : "—"],
-            ["Nécrose", (e) => e.necrose_pct != null ? e.necrose_pct + " %" : "—"], ["Exsudat", (e) => EXSUDAT[e.exsudat] || "—"], ["Odeur", (e) => e.odeur == null ? "—" : e.odeur ? "Oui" : "Non"],
-            ["Infection", (e) => esc(e.infection || "—")], ["Berges", (e) => esc(e.berges || "—")], ["Peau périphérique", (e) => esc(e.peau_peri || "—")], ["Douleur", (e) => e.douleur != null ? e.douleur + "/10" : "—"],
-            ["TIME – T", (e) => esc(e.time_t || "—")], ["TIME – I", (e) => esc(e.time_i || "—")], ["TIME – M", (e) => esc(e.time_m || "—")], ["TIME – E", (e) => esc(e.time_e || "—")],
+          ${[["Dimensions", dims], ["T – Granulation", (e) => e.granulation_pct != null ? e.granulation_pct + " %" : "—"], ["T – Fibrine", (e) => e.fibrine_pct != null ? e.fibrine_pct + " %" : "—"],
+            ["T – Nécrose", (e) => e.necrose_pct != null ? e.necrose_pct + " %" : "—"], ["M – Exsudat", (e) => EXSUDAT[e.exsudat] || "—"], ["I – Odeur", (e) => e.odeur == null ? "—" : e.odeur ? "Oui" : "Non"],
+            ["I – Infection", (e) => esc(e.infection || "—")], ["E – Berges", (e) => esc(e.berges || "—")], ["E – Peau périphérique", (e) => esc(e.peau_peri || "—")], ["Douleur", (e) => e.douleur != null ? e.douleur + "/10" : "—"],
+            ...(evaluations.some((e) => e.time_t || e.time_i || e.time_m || e.time_e) ? [["TIME – T (ancien)", (e) => esc(e.time_t || "—")], ["TIME – I (ancien)", (e) => esc(e.time_i || "—")], ["TIME – M (ancien)", (e) => esc(e.time_m || "—")], ["TIME – E (ancien)", (e) => esc(e.time_e || "—")]] : []),
             ["Évolution", (e) => EVOLUTION[e.evolution] || "—"], ["Commentaires", (e) => esc(e.commentaires || "—")], ["Infirmier", (e) => esc(nomProfil(e.infirmier_id) || "—")]]
             .map(([l, f]) => `<tr><th>${l}</th>${evaluations.map((e) => `<td>${f(e)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<p class="muted">Aucune évaluation.</p>`}`;
     },

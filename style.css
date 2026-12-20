@@ -176,3 +176,4 @@ dialog::backdrop{background:#0009}
 @media(min-width:900px){#bottom a{flex-direction:row;font-size:15px;gap:8px;max-width:200px}#bottom{justify-content:center;gap:8px}}
 .bar>.row{flex-shrink:0;flex-wrap:nowrap}.brand{min-width:0}.brand span{overflow:hidden;text-overflow:ellipsis}
 [hidden]{display:none!important}
+.time-h{grid-column:1/-1;margin:12px 0 0;color:var(--blue);font-size:15px;border-left:4px solid var(--blue);padding-left:8px}
