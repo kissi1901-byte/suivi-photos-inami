@@ -1,7 +1,7 @@
 // Étape 10 – Utilisateurs et rôles (administrateur)
 import { sb, ok, esc, toast, erreur, ctx, estAdmin, ROLES, fmtD, dialogueForm, ouvrirDialogue, copier } from "../core.js";
 
-const ROLES_EQUIPE = { infirmier: ROLES.infirmier, secretariat: ROLES.secretariat, admin: ROLES.admin };
+const ROLES_EQUIPE = { infirmier: ROLES.infirmier, secretariat: ROLES.secretariat, admin: "Administrateur (aussi infirmier : tous les droits)" };
 const motDePasse = () => {
   const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => a[x % a.length]).join("");
@@ -42,7 +42,7 @@ export async function afficher(el) {
     ${attente.length ? `<h2>En attente de validation</h2>${attente.map(carte).join("")}` : ""}
     <h2>Équipe</h2>${profils.filter((p) => !(p.role === "en_attente" && p.actif)).map(carte).join("")}
     <h2>Rôles</h2>
-    <dl class="infos card"><dt>Administrateur</dt><dd>Tous les droits, gestion des utilisateurs et des règles INAMI.</dd>
+    <dl class="infos card"><dt>Administrateur</dt><dd>Tous les droits : il est aussi infirmier (patients, plaies, photos, évaluations) et voit le secrétariat. En plus, il gère les comptes, les règles INAMI et les PDF à envoyer.</dd>
       <dt>Infirmier</dt><dd>Patients, plaies, soins, évaluations, photos, préparation des communications.</dd>
       <dt>Secrétariat</dt><dd>Consultation des dossiers, fiches administratives et médecins, vérification et enregistrement des transmissions CareConnect.</dd></dl>`;
   el.onclick = async (e) => {
@@ -53,7 +53,7 @@ export async function afficher(el) {
     try {
       const v = await dialogueForm(`Utilisateur : ${p.email}`, [
         { id: "prenom", label: "Prénom", half: true }, { id: "nom", label: "Nom", half: true },
-        { id: "role", label: "Rôle", type: "radio", required: true, options: ROLES },
+        { id: "role", label: "Rôle", type: "radio", required: true, options: { ...ROLES, admin: ROLES_EQUIPE.admin } },
         { id: "actif", label: "Compte actif", type: "checkbox" },
         ...(p.user_id !== ctx.user.id ? [{ id: "nouveau_mdp", label: "Nouveau mot de passe (mot de passe oublié)", type: "text", help: "Laisser vide pour ne pas le changer. 8 caractères minimum.", maxlength: 72 }] : []),
       ], p, { verifier: (x) => x.nouveau_mdp && x.nouveau_mdp.length < 8 ? "Le mot de passe doit faire au moins 8 caractères." : p.user_id === ctx.user.id && (x.role !== "admin" || !x.actif) && !profils.some((o) => o.user_id !== p.user_id && o.role === "admin" && o.actif) ? "Il doit rester au moins un administrateur actif." : null });
