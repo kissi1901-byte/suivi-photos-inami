@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photos de plaies</title>
+<meta name="description" content="Suivi des dates de photos de plaies en soins infirmiers à domicile, selon les règles INAMI.">
+<meta name="theme-color" content="#0a6c74">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header id="top">
+  <div class="wrap bar">
+    <h1>Photos de plaies</h1>
+    <button id="menuBtn" class="ghost" hidden aria-label="Menu" aria-haspopup="true">Menu</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <p id="loading" class="muted">Chargement…</p>
+
+  <!-- Connexion -->
+  <section id="auth" hidden>
+    <h2 id="authTitle">Connexion</h2>
+    <form id="authForm" class="card form">
+      <label>Adresse e-mail<input id="email" type="email" autocomplete="email" required></label>
+      <label>Mot de passe<input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
+      <p id="authMsg" class="msg" role="status"></p>
+      <button id="authSubmit" class="primary" type="submit">Se connecter</button>
+      <div class="row between">
+        <button id="authToggle" type="button" class="link">Créer un compte</button>
+        <button id="forgot" type="button" class="link">Mot de passe oublié</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Nouveau mot de passe (lien de réinitialisation) -->
+  <section id="recover" hidden>
+    <h2>Nouveau mot de passe</h2>
+    <form id="recoverForm" class="card form">
+      <label>Nouveau mot de passe<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+      <p id="recoverMsg" class="msg" role="status"></p>
+      <button class="primary" type="submit">Enregistrer</button>
+    </form>
+  </section>
+
+  <!-- Application -->
+  <section id="home" hidden>
+    <div id="today" class="today"></div>
+    <div id="notifBanner" class="banner" hidden>
+      <p>Active les notifications pour être averti(e) chaque matin vers 7 h des photos à prendre.</p>
+      <button id="notifEnable" class="primary small">Activer</button>
+    </div>
+    <div class="row between head">
+      <h2>Mes patients</h2>
+      <button id="addPatient" class="primary">+ Patient</button>
+    </div>
+    <input id="search" type="search" placeholder="Rechercher un patient" aria-label="Rechercher un patient">
+    <div id="list"></div>
+    <details class="rules">
+      <summary>Règles INAMI utilisées</summary>
+      <ul>
+        <li><b>J1</b> = jour de la première séance de soins. Photo au premier changement de pansement.</li>
+        <li>Signaler le début des soins au(x) médecin(s) dans les <b>5 jours</b>.</li>
+        <li><b>Soins simples</b> : 14 jours maximum. De J15 à J21, prolongation de 7 jours avec <b>nouvelle photo à J15</b> et notification au médecin.</li>
+        <li>À partir de <b>J22</b>, passage en soins complexes avec <b>nouvelle photo</b>.</li>
+        <li><b>Soins complexes</b> : nouvelle photo dans le dossier <b>au moins tous les 14 jours</b>.</li>
+        <li>Avis du médecin ou de l'infirmier-relais au plus tard <b>6 semaines</b> après le début des soins complexes.</li>
+      </ul>
+      <p class="muted">Source : <a href="https://www.inami.fgov.be/fr/professionnels/professionnels-de-la-sante/infirmiers/soins-par-l-infirmier/attester-des-soins-de-plaie-en-tant-qu-infirmier-a-domicile" target="_blank" rel="noopener">INAMI, attester des soins de plaie à domicile</a>. Vérifie toujours la nomenclature en vigueur.</p>
+    </details>
+  </section>
+</main>
+
+<!-- Menu -->
+<dialog id="menu" class="sheet">
+  <p id="who" class="muted"></p>
+  <button id="notifToggle" class="block"></button>
+  <button id="testNotif" class="block">Envoyer une notification de test</button>
+  <button id="logout" class="block">Se déconnecter</button>
+  <button class="block ghost" data-close>Fermer</button>
+</dialog>
+
+<!-- Ajouter un patient / une plaie -->
+<dialog id="patientDlg" class="sheet">
+  <form id="patientForm" class="form" method="dialog">
+    <h2 id="patientDlgTitle">Nouveau patient</h2>
+    <label id="nomField">Nom du patient<input id="nom" maxlength="120" autocomplete="off" required></label>
+    <label>Localisation de la plaie (facultatif)<input id="loc" maxlength="120" placeholder="ex. talon gauche" autocomplete="off"></label>
+    <fieldset>
+      <legend>Type de soins</legend>
+      <label class="radio"><input type="radio" name="type" id="typeSimple" value="simple" checked> Plaie simple</label>
+      <label class="radio"><input type="radio" name="type" id="typeComplexe" value="complexe"> Plaie complexe d'emblée</label>
+    </fieldset>
+    <label>Première séance de soins (J1)<input id="debut" type="date" required></label>
+    <label class="radio"><input type="checkbox" id="photoJ1" checked> Photo déjà prise au premier pansement</label>
+    <p id="patientMsg" class="msg" role="status"></p>
+    <div class="row end">
+      <button type="button" class="ghost" data-close>Annuler</button>
+      <button type="submit" class="primary">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Fiche patient -->
+<dialog id="detailDlg" class="sheet tall">
+  <div id="detail"></div>
+</dialog>
+
+<!-- Confirmation -->
+<dialog id="confirmDlg" class="sheet">
+  <p id="confirmText"></p>
+  <div class="row end">
+    <button class="ghost" data-close>Annuler</button>
+    <button id="confirmOk" class="danger">Confirmer</button>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
