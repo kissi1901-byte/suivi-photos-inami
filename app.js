@@ -136,7 +136,7 @@ function taches() {
 // ---------- Rendu ----------
 function label(delta) {
   if (delta < 0) return `<span class="tag late">En retard de ${-delta} j</span>`;
-  if (delta === 0) return `<span class="tag">Aujourd'hui</span>`;
+  if (delta === 0) return `<span class="tag now">Aujourd'hui</span>`;
   if (delta === 1) return `<span class="tag">Demain</span>`;
   return `<span class="tag">Dans ${delta} j</span>`;
 }
