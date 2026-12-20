@@ -31,7 +31,7 @@ export function manquesPlaie(w, { evaluations = [], photos = [], soins = [], reg
   if (!w.localisation) m.push("Localisation anatomique");
   if (!w.type_plaie) m.push("Type de plaie");
   if (!evaluations.some((e) => e.plaie_id === w.id)) m.push("Aucune évaluation de la plaie");
-  if (!photos.some((f) => f.plaie_id === w.id && f.storage_path)) m.push("Aucune photographie enregistrée dans l'application");
+  if (!photos.some((f) => f.plaie_id === w.id && (f.storage_path || f.nom_fichier?.startsWith("Photo envoyée en PDF")))) m.push("Aucune photographie enregistrée dans l'application");
   const surv = soins.filter((s) => s.plaie_id === w.id && s.type_soin === "surveillance").length;
   const max = categorie(w, regles) === "complexe" ? regles.max_surveillances_complexe : regles.max_surveillances_simple;
   if (max && surv >= max) m.push(`Maximum de surveillances sans changement de pansement atteint (${surv}/${max})`);
@@ -47,7 +47,7 @@ export async function chargerTout() {
     sb.from("communications").select("id,plaie_id,patient_id,motif,statut,remarque,transmis_le,envoye_secretariat_le,updated_at,created_at").then(ok),
     sb.from("medecins").select("*").order("nom").then(ok),
     sb.from("evaluations").select("id,plaie_id,date_eval,created_at").then(ok),
-    sb.from("photos").select("id,plaie_id,date_photo,storage_path,qualite").then(ok),
+    sb.from("photos").select("id,plaie_id,date_photo,storage_path,nom_fichier,qualite").then(ok),
     sb.from("soins").select("id,plaie_id,type_soin,date_soin").then(ok),
     chargerRegles(),
   ]);

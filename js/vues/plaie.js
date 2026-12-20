@@ -139,7 +139,7 @@ export async function afficher(el, id) {
       ${soignant && plaieActive(w) ? `<a class="btn cam-btn" href="#/photo/${w.id}">PRENDRE UNE PHOTO</a>` : ""}
       ${photos.filter((f) => f.storage_path).length > 1 ? `<button data-act="comparer" class="block">Comparer deux photos</button>` : ""}
       <div class="galerie">${photos.map((f) => `<figure class="ph ${f.qualite !== "ok" ? "bad" : ""}">
-        ${f.storage_path ? `<button class="thumb" data-voir="${f.id}"><img data-path="${esc(f.storage_path)}" alt="Photo du ${fmtD(f.date_photo)}"></button>` : `<div class="thumb vide">Photo hors application<br>(date seule)</div>`}
+        ${f.storage_path ? `<button class="thumb" data-voir="${f.id}"><img data-path="${esc(f.storage_path)}" alt="Photo du ${fmtD(f.date_photo)}"></button>` : `<div class="thumb vide">${f.nom_fichier?.startsWith("Photo envoyée en PDF") ? "Envoyée en PDF<br>(non conservée)" : "Photo hors application<br>(date seule)"}</div>`}
         <figcaption><b>${fmtD(f.date_photo)}</b> · J${jour(w, f.date_photo)}${f.prise_le ? `<br><small>Prise le ${fmtDT(f.prise_le)}</small>` : ""}
         <br><small>${esc(nomProfil(f.user_id) || "")}</small>${f.qualite !== "ok" ? `<br>${pastille("en_retard", f.qualite === "floue" ? "Photo floue" : "Inexploitable")}` : ""}
         ${f.commentaire ? `<br><small>${esc(f.commentaire)}</small>` : ""}</figcaption></figure>`).join("") || `<p class="muted">Aucune photo.</p>`}</div>

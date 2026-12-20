@@ -1,11 +1,12 @@
 // Étape 1 – Tableau de bord
-import { esc, fmt, fmtLong, today, nomPatient, pastille, MOTIFS, STATUTS_COMM, peutSoigner, ctx } from "../core.js";
+import { sb, esc, fmt, fmtLong, today, nomPatient, pastille, MOTIFS, STATUTS_COMM, peutSoigner, estAdmin, ctx } from "../core.js";
 import { chargerTout, categorie, plaieActive, manquesPatient, manquesPlaie } from "../donnees.js";
 import { diffDays, jour } from "../../schedule.js";
 import { pushOk, pushActif, activerPush } from "../notifications.js";
 
 export async function afficher(el) {
-  const d = await chargerTout();
+  const [d, nbPdf] = await Promise.all([chargerTout(),
+    estAdmin() ? sb.from("documents").select("id", { count: "exact", head: true }).eq("type", "pdf_photo").then((r) => r.count || 0).catch(() => 0) : 0]);
   const auj = today();
   const pat = (id) => d.patients.find((p) => p.id === id);
   const plaie = (id) => d.plaies.find((w) => w.id === id);
@@ -59,6 +60,7 @@ export async function afficher(el) {
         ${photosDuJour.map(ligneObl).join("")}
         ${peutSoigner() ? `<a class="btn cam-btn" href="#/photo">PRENDRE UNE PHOTO</a>` : ""}`}
     </div>
+    ${nbPdf ? `<a class="alerte orange" href="#/envois"><span class="corps"><b>${nbPdf} PDF de photo à envoyer</b><br><small>Télécharge-les puis supprime-les une fois envoyés</small></span></a>` : ""}
     <div id="pushBanner" class="banner" hidden><p>Active les notifications pour être averti(e) chaque matin des photos et des échéances.</p><button id="pushOn" class="primary small">Activer</button></div>
 
     <h2>Vue d'ensemble</h2>

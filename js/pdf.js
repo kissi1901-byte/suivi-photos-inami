@@ -274,3 +274,55 @@ export async function genererPdf(dos, auteur) {
   }
   return doc.output("blob");
 }
+
+// PDF d'une demande de photo (mode RGPD : la photo n'est pas conservée en ligne,
+// seul ce PDF l'est, jusqu'à ce que l'administrateur l'ait envoyé et supprimé)
+export async function genererPdfPhoto({ p, w, mt, o, fichier, quand, commentaire, qualite, auteur }) {
+  const { jsPDF } = await chargerJsPdf();
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const W = 210, M = 15, L = W - 2 * M;
+  const VERT = [46, 125, 50], BLEU = [21, 101, 192], GRIS = [90, 102, 112];
+  let y = M;
+  const ligne = (k, v) => {
+    doc.setFontSize(10);
+    const lines = doc.splitTextToSize(String(v || "—"), L - 50);
+    doc.setFont("helvetica", "bold"); doc.text(k, M, y);
+    doc.setFont("helvetica", "normal"); doc.text(lines, M + 50, y);
+    y += lines.length * 5 + 1;
+  };
+  try {
+    const logo = await fetch(new URL("../logo-256.png", import.meta.url)).then((r) => r.blob()).then(blobVersDataUrl);
+    doc.addImage(logo, "PNG", W - M - 22, M - 4, 22, 22);
+  } catch { /* logo facultatif */ }
+  doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(...VERT);
+  doc.text("Photo de suivi de plaie", M, y + 4);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...GRIS);
+  doc.text(`Préparé le ${fmtDT(new Date().toISOString())} par ${auteur}`, M, y + 11);
+  y += 22; doc.setTextColor(20);
+
+  ligne("Patient", nomPatient(p));
+  ligne("Date de naissance", fmtD(p.date_naissance));
+  ligne("N° de dossier", p.numero_dossier);
+  ligne("Médecin traitant", mt ? `${nomMedecin(mt)}${mt.inami ? ` (INAMI ${mt.inami})` : ""}` : "");
+  ligne("Plaie", (w.localisation || "") + (TYPES_PLAIE[w.type_plaie] ? ` – ${TYPES_PLAIE[w.type_plaie]}` : ""));
+  ligne("Début des soins (J1)", fmtD(w.date_debut));
+  ligne("Échéance", o ? `${o.libelle} – prévue le ${fmtD(o.date_prevue)}` : "Photo de suivi");
+  ligne("Prise de vue", `${quand.toLocaleString("fr-BE")} (J${jour(w, `${quand.getFullYear()}-${String(quand.getMonth() + 1).padStart(2, "0")}-${String(quand.getDate()).padStart(2, "0")}`)})`);
+  ligne("Qualité", { ok: "Nette et exploitable", floue: "Floue", inexploitable: "Inexploitable" }[qualite] || qualite);
+  if (commentaire) ligne("Commentaire", commentaire);
+  y += 3; doc.setDrawColor(...BLEU); doc.line(M, y, W - M, y); y += 5;
+
+  const bmp = await createImageBitmap(fichier, { imageOrientation: "from-image" });
+  const r = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(bmp.width * r); cv.height = Math.round(bmp.height * r);
+  cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+  const maxH = 280 - y;
+  let wd = L, h = wd * cv.height / cv.width;
+  if (h > maxH) { h = maxH; wd = h * cv.width / cv.height; }
+  doc.addImage(cv.toDataURL("image/jpeg", 0.88), "JPEG", M + (L - wd) / 2, y, wd, h);
+
+  doc.setFontSize(8); doc.setTextColor(...GRIS);
+  doc.text("Document confidentiel – données de santé. À transmettre par un canal sécurisé (eHealthBox / CareConnect).", M, 290);
+  return doc.output("blob");
+}

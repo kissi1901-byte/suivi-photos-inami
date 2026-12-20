@@ -1,5 +1,5 @@
 // Étape 4 – Prise de photographies (original conservé, stockage privé)
-import { sb, ok, esc, toast, erreur, nomPatient, ctx, peutSoigner, today, fmt, uuid, pastille } from "../core.js";
+import { sb, ok, esc, toast, erreur, nomPatient, nomProfil, ctx, peutSoigner, estAdmin, today, fmt, uuid, pastille } from "../core.js";
 import { chargerTout, plaieActive } from "../donnees.js";
 import { jour } from "../../schedule.js";
 
@@ -69,6 +69,11 @@ export async function afficher(el, plaieId) {
           <label class="radio"><input type="radio" name="qualite" value="floue"> Photo floue</label>
           <label class="radio"><input type="radio" name="qualite" value="inexploitable"> Inexploitable</label>
         </fieldset>
+        <fieldset><legend>Que faire de la photo ?</legend>
+          <label class="radio"><input type="radio" name="mode" value="pdf" checked> Créer un PDF à envoyer, sans garder la photo en ligne</label>
+          <label class="radio"><input type="radio" name="mode" value="dossier"> Garder la photo dans le dossier sécurisé</label>
+        </fieldset>
+        <p class="muted small">Avec le PDF, seule la date de la photo reste dans l'app. Le PDF attend dans « PDF à envoyer » jusqu'à ce que l'administrateur l'envoie et le supprime.</p>
         <p id="msg" class="msg" role="status"></p>
         <div class="row end"><button type="button" id="refaire" class="ghost">Reprendre</button><button class="primary" id="save">Enregistrer la photo</button></div>
       </form>
@@ -110,9 +115,21 @@ export async function afficher(el, plaieId) {
       return;
     }
     const btn = el.querySelector("#save");
-    btn.disabled = true; msg.className = "msg ok"; msg.textContent = "Envoi de la photo originale…";
+    btn.disabled = true; msg.className = "msg ok";
+    msg.textContent = fd.get("mode") === "pdf" ? "Création du PDF…" : "Envoi de la photo originale…";
     try {
       const quand = exifDate || new Date(fichier.lastModified || Date.now());
+      if (fd.get("mode") === "pdf") {
+        await enregistrerEnPdf({ p, w, o, fichier, quand, commentaire: fd.get("commentaire") || null, qualite: fd.get("qualite") });
+        enregistrees++;
+        fichier = null; delete msg.dataset.averti; msg.textContent = "";
+        e.target.reset();
+        el.querySelector("#apercu").hidden = true;
+        const fait = el.querySelector("#fait");
+        fait.hidden = false;
+        fait.innerHTML = `PDF créé (${enregistrees}). La photo n'est pas gardée en ligne. ${estAdmin() ? `<a href="#/envois">Voir les PDF à envoyer</a>` : "L'administrateur le trouvera dans « PDF à envoyer »."}`;
+        return;
+      }
       const ext = (fichier.name.match(/\.(\w{2,5})$/)?.[1] || fichier.type.split("/")[1] || "jpg").toLowerCase();
       const id = uuid();
       const path = `${w.id}/${id}.${ext}`;
@@ -137,6 +154,24 @@ export async function afficher(el, plaieId) {
       erreur(err);
     } finally { btn.disabled = false; }
   };
+}
+
+// Mode RGPD : PDF déposé pour l'administrateur, photo non conservée, seule la date est enregistrée
+async function enregistrerEnPdf({ p, w, o, fichier, quand, commentaire, qualite }) {
+  const { genererPdfPhoto } = await import("../pdf.js");
+  const mt = p.medecin_traitant_id ? ok(await sb.from("medecins").select("*").eq("id", p.medecin_traitant_id).maybeSingle()) : null;
+  const blob = await genererPdfPhoto({ p, w, mt, o, fichier, quand, commentaire, qualite, auteur: nomProfil(ctx.user.id) || ctx.user.email });
+  const id = uuid();
+  const path = `envois/${w.id}/${id}.pdf`;
+  const nom = `Photo ${nomPatient(p)} ${dateLocale(quand)}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
+  ok(await sb.storage.from("documents").upload(path, blob, { contentType: "application/pdf", upsert: false }));
+  ok(await sb.from("documents").insert({ id, plaie_id: w.id, type: "pdf_photo", storage_path: path, nom_fichier: nom, created_by: ctx.user.id }));
+  ok(await sb.from("photos").insert({
+    plaie_id: w.id, date_photo: dateLocale(quand), prise_le: quand.toISOString(), storage_path: null,
+    nom_fichier: "Photo envoyée en PDF (non conservée)", mime: fichier.type, taille: fichier.size,
+    commentaire, qualite, user_id: ctx.user.id,
+  }));
+  toast("PDF créé");
 }
 
 async function choisirPlaie(el) {

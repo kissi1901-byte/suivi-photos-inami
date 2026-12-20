@@ -174,3 +174,4 @@ dialog::backdrop{background:#0009}
 #toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(min-width:900px){#bottom a{flex-direction:row;font-size:15px;gap:8px;max-width:200px}#bottom{justify-content:center;gap:8px}}
+.bar>.row{flex-shrink:0;flex-wrap:nowrap}.brand{min-width:0}.brand span{overflow:hidden;text-overflow:ellipsis}
