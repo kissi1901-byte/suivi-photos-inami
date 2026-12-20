@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Suivi de plaies</title>
-<meta name="description" content="Suivi des dates de photos de plaies en soins infirmiers à domicile, selon les règles INAMI.">
-<meta name="theme-color" content="#237a23">
+<meta name="description" content="Suivi des soins de plaies à domicile, photographies et obligations INAMI.">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -17,12 +17,15 @@
 
 <header id="top">
   <div class="wrap bar">
-    <h1><img src="logo-256.png" alt="">Suivi de plaies</h1>
-    <button id="menuBtn" class="ghost" hidden aria-label="Menu" aria-haspopup="true">Menu</button>
+    <a href="#/tableau" class="brand"><img src="logo-256.png" alt=""><span>Suivi de plaies</span></a>
+    <div class="row">
+      <button id="cloche" class="ghost icon-btn" hidden aria-label="Notifications"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg><span id="nbNotif" class="badge" hidden></span></button>
+      <button id="menuBtn" class="ghost" hidden aria-haspopup="true">Menu</button>
+    </div>
   </div>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="main">
   <p id="loading" class="muted">Chargement…</p>
 
   <!-- Connexion -->
@@ -41,7 +44,7 @@
     </form>
   </section>
 
-  <!-- Nouveau mot de passe (lien de réinitialisation) -->
+  <!-- Nouveau mot de passe -->
   <section id="recover" hidden>
     <h2>Nouveau mot de passe</h2>
     <form id="recoverForm" class="card form">
@@ -51,80 +54,28 @@
     </form>
   </section>
 
-  <!-- Application -->
-  <section id="home" hidden>
-    <div id="today" class="today"></div>
-    <div id="notifBanner" class="banner" hidden>
-      <p>Active les notifications pour être averti(e) chaque matin vers 7 h des photos à prendre.</p>
-      <button id="notifEnable" class="primary small">Activer</button>
-    </div>
-    <div class="row between head">
-      <h2>Mes patients</h2>
-      <button id="addPatient" class="primary">+ Patient</button>
-    </div>
-    <input id="search" type="search" placeholder="Rechercher un patient" aria-label="Rechercher un patient">
-    <div id="list"></div>
-    <details class="rules">
-      <summary>Règles INAMI utilisées</summary>
-      <ul>
-        <li><b>J1</b> = jour de la première séance de soins. Photo au premier changement de pansement.</li>
-        <li>Signaler le début des soins au(x) médecin(s) dans les <b>5 jours</b>.</li>
-        <li><b>Soins simples</b> : 14 jours maximum. De J15 à J21, prolongation de 7 jours avec <b>nouvelle photo à J15</b> et notification au médecin.</li>
-        <li>À partir de <b>J22</b>, passage en soins complexes avec <b>nouvelle photo</b>.</li>
-        <li><b>Soins complexes</b> : nouvelle photo dans le dossier <b>au moins tous les 14 jours</b>.</li>
-        <li>Avis du médecin ou de l'infirmier-relais au plus tard <b>6 semaines</b> après le début des soins complexes.</li>
-      </ul>
-      <p class="muted">Source : <a href="https://www.inami.fgov.be/fr/professionnels/professionnels-de-la-sante/infirmiers/soins-par-l-infirmier/attester-des-soins-de-plaie-en-tant-qu-infirmier-a-domicile" target="_blank" rel="noopener">INAMI, attester des soins de plaie à domicile</a>. Vérifie toujours la nomenclature en vigueur.</p>
-    </details>
+  <!-- Compte en attente -->
+  <section id="attente" hidden>
+    <img class="hero" src="logo.png" alt="" width="512" height="512">
+    <h2>Compte en attente de validation</h2>
+    <p>Ton compte a bien été créé. Un administrateur doit maintenant lui attribuer un rôle (infirmier ou secrétariat) avant que tu puisses accéder aux dossiers.</p>
+    <button id="logoutAttente" class="block">Se déconnecter</button>
   </section>
+
+  <!-- Application -->
+  <section id="vue" hidden></section>
 </main>
 
-<!-- Menu -->
-<dialog id="menu" class="sheet">
-  <p id="who" class="muted"></p>
-  <button id="notifToggle" class="block"></button>
-  <button id="testNotif" class="block">Envoyer une notification de test</button>
+<nav id="bottom" hidden aria-label="Navigation rapide"></nav>
+
+<dialog id="menu" class="drawer" aria-label="Menu principal">
+  <div class="row between"><p id="who" class="muted"></p><button class="ghost" data-close>Fermer</button></div>
+  <nav id="menuNav"></nav>
   <button id="logout" class="block">Se déconnecter</button>
-  <button class="block ghost" data-close>Fermer</button>
-</dialog>
-
-<!-- Ajouter un patient / une plaie -->
-<dialog id="patientDlg" class="sheet">
-  <form id="patientForm" class="form" method="dialog">
-    <h2 id="patientDlgTitle">Nouveau patient</h2>
-    <label id="nomField">Nom du patient<input id="nom" maxlength="120" autocomplete="off" required></label>
-    <label>Localisation de la plaie (facultatif)<input id="loc" maxlength="120" placeholder="ex. talon gauche" autocomplete="off"></label>
-    <fieldset>
-      <legend>Type de soins</legend>
-      <label class="radio"><input type="radio" name="type" id="typeSimple" value="simple" checked> Plaie simple</label>
-      <label class="radio"><input type="radio" name="type" id="typeComplexe" value="complexe"> Plaie complexe d'emblée</label>
-    </fieldset>
-    <label>Première séance de soins (J1)<input id="debut" type="date" required></label>
-    <label class="radio"><input type="checkbox" id="photoJ1" checked> Photo déjà prise au premier pansement</label>
-    <p id="patientMsg" class="msg" role="status"></p>
-    <div class="row end">
-      <button type="button" class="ghost" data-close>Annuler</button>
-      <button type="submit" class="primary">Enregistrer</button>
-    </div>
-  </form>
-</dialog>
-
-<!-- Fiche patient -->
-<dialog id="detailDlg" class="sheet tall">
-  <div id="detail"></div>
-</dialog>
-
-<!-- Confirmation -->
-<dialog id="confirmDlg" class="sheet">
-  <p id="confirmText"></p>
-  <div class="row end">
-    <button class="ghost" data-close>Annuler</button>
-    <button id="confirmOk" class="danger">Confirmer</button>
-  </div>
 </dialog>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

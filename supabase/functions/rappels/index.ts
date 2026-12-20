@@ -1,8 +1,9 @@
-// Rappels quotidiens des photos de plaies (appelé chaque matin par pg_cron),
-// ou notification de test pour l'utilisateur connecté.
+// Rappels quotidiens (pg_cron, 7 h heure de Bruxelles) et notification de test.
+// Crée les notifications dans l'application et envoie un récapitulatif push à chaque membre de l'équipe.
+// Aucun document médical n'est envoyé : seulement des rappels internes.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import webpush from "npm:web-push@3.6.7";
-import { prochaine, diffDays, aujourdHui } from "./schedule.js";
+import { aujourdHui, diffDays } from "./schedule.js";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -11,11 +12,10 @@ const cors = {
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
-  auth: { persistSession: false },
-});
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
 type Sub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
+type Notif = { titre: string; corps: string; lien: string };
 
 async function send(subs: Sub[], payload: object) {
   let sent = 0;
@@ -32,54 +32,90 @@ async function send(subs: Sub[], payload: object) {
   return sent;
 }
 
+const nom = (p?: { nom: string; prenom?: string | null }) => p ? [p.nom, p.prenom].filter(Boolean).join(" ") : "Patient";
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const { data: cfg, error: cfgErr } = await admin.rpc("app_config");
   if (cfgErr || !cfg) return json({ error: "config" }, 500);
   webpush.setVapidDetails("https://kissi1901-byte.github.io/suivi-photos-inami/", cfg.vapid_public, cfg.vapid_private);
 
-  // Test pour l'utilisateur connecté
   const cronSecret = req.headers.get("x-cron-secret");
   if (!cronSecret) {
     const token = (req.headers.get("authorization") || "").replace(/^Bearer /i, "");
     const { data: u } = await admin.auth.getUser(token);
     if (!u?.user) return json({ error: "unauthorized" }, 401);
     const { data: subs } = await admin.from("push_subscriptions").select("*").eq("user_id", u.user.id);
-    const sent = await send(subs || [], { title: "Notification de test", body: "Les rappels de photos fonctionnent sur cet appareil.", tag: "test" });
+    const sent = await send(subs || [], { title: "Notification de test", body: "Les rappels fonctionnent sur cet appareil.", tag: "test" });
     return json({ sent });
   }
   if (cronSecret !== cfg.cron_secret) return json({ error: "unauthorized" }, 401);
 
-  // Rappel quotidien à 7 h (heure de Bruxelles) : le cron tourne à 5 h et 6 h UTC
   const heure = Number(new Intl.DateTimeFormat("fr-BE", { timeZone: "Europe/Brussels", hour: "numeric", hour12: false }).format(new Date()));
   const force = new URL(req.url).searchParams.get("force") === "1";
   if (heure !== 7 && !force) return json({ skipped: true, heure });
   const today = aujourdHui();
-  const [{ data: plaies }, { data: photos }, { data: patients }, { data: subs }] = await Promise.all([
-    admin.from("plaies").select("*").is("date_fin", null),
-    admin.from("photos").select("plaie_id,date_photo"),
-    admin.from("patients").select("id,nom"),
+
+  await admin.rpc("recalculer_toutes_obligations");
+  const [{ data: profils }, { data: obl }, { data: comms }, { data: patients }, { data: plaies }, { data: rappels }, { data: subs }] = await Promise.all([
+    admin.from("profils").select("*").eq("actif", true).in("role", ["admin", "infirmier", "secretariat"]),
+    admin.from("v_obligations").select("*").in("statut", ["en_retard", "a_realiser", "a_venir"]),
+    admin.from("communications").select("id,plaie_id,patient_id,motif,statut"),
+    admin.from("patients").select("id,nom,prenom,archive,medecin_traitant_id,medecin_plaie_id,infirmier_responsable_id"),
+    admin.from("plaies").select("id,patient_id,localisation,date_fin,archive,type_plaie"),
+    admin.from("rappels").select("*").eq("fait", false).lte("date_rappel", today),
     admin.from("push_subscriptions").select("*"),
   ]);
-  const nom = new Map((patients || []).map((p) => [p.id, p.nom]));
-  const parUser = new Map<string, string[]>();
-  for (const w of plaies || []) {
-    const n = prochaine(w, (photos || []).filter((p) => p.plaie_id === w.id));
-    if (!n) continue;
-    const d = diffDays(n.date, today);
-    if (d > 0) continue;
-    const txt = `${nom.get(w.patient_id) ?? "Patient"}${w.localisation ? ` (${w.localisation})` : ""}${d < 0 ? `, en retard de ${-d} j` : ""}`;
-    parUser.set(w.user_id, [...(parUser.get(w.user_id) || []), txt]);
+  const pat = new Map((patients || []).map((p) => [p.id, p]));
+  const pl = new Map((plaies || []).map((w) => [w.id, w]));
+  const actif = (pid: string) => pat.get(pid) && !pat.get(pid)!.archive;
+  // Patients suivis par un soignant : son patient attitré, ou tous si aucun responsable
+  const concerne = (u: { user_id: string; role: string }, pid: string) => {
+    const p = pat.get(pid);
+    return u.role === "admin" || !p?.infirmier_responsable_id || p.infirmier_responsable_id === u.user_id;
+  };
+
+  let total = 0, notifs = 0;
+  for (const u of profils || []) {
+    const items: Notif[] = [];
+    const soignant = u.role === "admin" || u.role === "infirmier";
+    if (soignant && u.notif_photos) {
+      for (const o of (obl || []).filter((o) => o.nature !== "communication" && actif(o.patient_id) && concerne(u, o.patient_id) && diffDays(o.date_prevue, today) <= u.jours_alerte)) {
+        const w = pl.get(o.plaie_id);
+        const d = diffDays(o.date_prevue, today);
+        items.push({ titre: `${o.nature === "photo" ? "Photo" : "Avis"} ${d < 0 ? "en retard" : d === 0 ? "aujourd'hui" : `dans ${d} j`} – ${nom(pat.get(o.patient_id))}`,
+          corps: `${w?.localisation || "Plaie"} : ${o.libelle}`, lien: `#/plaie/${o.plaie_id}` });
+      }
+    }
+    if (soignant && u.notif_communications) {
+      for (const c of (comms || []).filter((c) => ["a_preparer", "a_corriger"].includes(c.statut) && actif(c.patient_id) && concerne(u, c.patient_id))) {
+        items.push({ titre: `${c.statut === "a_corriger" ? "Correction demandée" : "Communication à préparer"} – ${nom(pat.get(c.patient_id))}`,
+          corps: `${pl.get(c.plaie_id)?.localisation || "Plaie"}`, lien: `#/communication/${c.id}` });
+      }
+      for (const p of (patients || []).filter((p) => !p.archive && concerne(u, p.id) && !p.medecin_traitant_id)) {
+        items.push({ titre: `Dossier incomplet – ${nom(p)}`, corps: "Médecin traitant manquant", lien: `#/patient/${p.id}` });
+      }
+      for (const r of (rappels || []).filter((r) => !r.patient_id || (actif(r.patient_id) && concerne(u, r.patient_id)))) {
+        items.push({ titre: `Rappel interne${r.patient_id ? " – " + nom(pat.get(r.patient_id)) : ""}`, corps: r.texte, lien: r.plaie_id ? `#/plaie/${r.plaie_id}` : "#/echeances" });
+      }
+    }
+    if ((u.role === "secretariat" || (u.role === "admin" && u.notif_secretariat)) && u.notif_secretariat) {
+      const att = (comms || []).filter((c) => c.statut === "attente_secretariat").length;
+      const ver = (comms || []).filter((c) => c.statut === "verifie").length;
+      if (att) items.push({ titre: `${att} dossier(s) à vérifier`, corps: "Espace secrétariat", lien: "#/secretariat" });
+      if (ver) items.push({ titre: `${ver} dossier(s) à transmettre via CareConnect`, corps: "Espace secrétariat", lien: "#/secretariat" });
+    }
+    if (!items.length) continue;
+    await admin.from("notifications").insert(items.map((i) => ({ ...i, user_id: u.user_id })));
+    notifs += items.length;
+    const mine = (subs || []).filter((s) => s.user_id === u.user_id);
+    if (mine.length) {
+      total += await send(mine, {
+        title: items.length === 1 ? items[0].titre : `${items.length} rappels aujourd'hui`,
+        body: items.slice(0, 4).map((i) => i.titre).join(" · ") + (items.length > 4 ? " …" : ""),
+        tag: "rappel-" + today,
+      });
+    }
   }
-  let total = 0;
-  for (const [uid, items] of parUser) {
-    const mine = (subs || []).filter((s) => s.user_id === uid);
-    if (!mine.length) continue;
-    total += await send(mine, {
-      title: items.length === 1 ? "1 photo de plaie à prendre aujourd'hui" : `${items.length} photos de plaies à prendre aujourd'hui`,
-      body: items.join(" · "),
-      tag: "rappel-" + today,
-    });
-  }
-  return json({ users: parUser.size, sent: total });
+  return json({ notifications: notifs, push: total });
 });
