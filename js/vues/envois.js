@@ -1,5 +1,5 @@
 // Rapports PDF (administrateur) : un seul bouton « GÉNÉRER LE PDF » par soin, avec ou sans l'historique de la plaie.
-// Après l'envoi, l'administrateur peut effacer les photos du soin du serveur (seule la date reste).
+// Les photos restent dans le dossier sécurisé (décision du 21/12/2026), ce qui permet de les reprendre dans l'historique.
 import { sb, ok, esc, toast, erreur, telecharger, confirmer, estAdmin, nomPatient, nomProfil, fmtD, fmtDT, ctx, today } from "../core.js";
 import { addDays } from "../../schedule.js";
 
@@ -65,14 +65,14 @@ export async function afficher(el) {
       ${s.rapport_le ? `<br>PDF généré le ${esc(fmtDT(s.rapport_le))}` : ""}</small>
       <label class="radio"><input type="checkbox" class="hist"> Inclure l'historique de la plaie (évaluations précédentes et évolution)</label>
       <button class="btn primary block" data-pdf="${s.id}">GÉNÉRER LE PDF</button>
-      ${s.rapport_statut === "genere" && stockees ? `<button class="ghost small block" data-eff="${s.id}">Envoyé : effacer les photos de ce soin du serveur</button>` : ""}
+
     </div>`;
   };
   const aFaire = soins.filter((s) => s.rapport_statut === "a_generer"), faits = soins.filter((s) => s.rapport_statut === "genere");
 
   el.innerHTML = `
     <h1 class="titre">Rapports PDF</h1>
-    <p class="muted">Chaque soin enregistré avec une photo ou une évaluation arrive ici. Coche l'historique si tu veux l'ajouter, puis « GÉNÉRER LE PDF ». Joins le PDF à ton e-mail, puis efface les photos du serveur si tu ne veux pas les garder.</p>
+    <p class="muted">Chaque soin enregistré avec une photo ou une évaluation arrive ici. Coche l'historique si tu veux l'ajouter, puis « GÉNÉRER LE PDF ». Joins le PDF à ton e-mail. Les photos restent dans le dossier sécurisé de la plaie.</p>
     <p class="muted small">Pour un envoi conforme au RGPD, privilégie l'eHealthBox ou CareConnect plutôt qu'un e-mail classique.</p>
     <h2>À générer (${aFaire.length})</h2>
     <div id="liste">${aFaire.map(carteSoin).join("") || `<p class="ok-line">Aucun rapport en attente.</p>`}

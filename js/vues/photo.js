@@ -70,8 +70,8 @@ export async function afficher(el, plaieId) {
           <label class="radio"><input type="radio" name="qualite" value="inexploitable"> Inexploitable</label>
         </fieldset>
         <fieldset><legend>Que faire de la photo ?</legend>
-          <label class="radio"><input type="radio" name="mode" value="pdf" checked> Créer un PDF à envoyer, sans garder la photo en ligne</label>
-          <label class="radio"><input type="radio" name="mode" value="dossier"> Garder la photo dans le dossier sécurisé</label>
+          <label class="radio"><input type="radio" name="mode" value="dossier" checked> Garder la photo dans le dossier sécurisé</label>
+          <label class="radio"><input type="radio" name="mode" value="pdf"> Créer un PDF à envoyer, sans garder la photo en ligne</label>
         </fieldset>
         <p class="muted small">Avec le PDF, seule la date de la photo reste dans l'app. Le PDF attend dans « PDF à envoyer » jusqu'à ce que l'administrateur l'envoie et le supprime.</p>
         <p id="msg" class="msg" role="status"></p>
