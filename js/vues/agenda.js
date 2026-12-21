@@ -1,6 +1,6 @@
 // Agenda des passages : encodé par l'administrateur et le secrétariat, consulté par toute l'équipe.
 // Chaque employé reçoit à 6 h une notification avec ses passages du jour ; l'administrateur reçoit aussi ceux de l'équipe.
-import { sb, ok, esc, toast, erreur, ctx, estAdmin, estSecretariat, today, fmtLong, nomPatient, nomProfil, dialogueForm, confirmer, ROLES } from "../core.js";
+import { sb, ok, esc, toast, erreur, ctx, estAdmin, estSecretariat, today, fmtLong, nomPatient, nomProfil, dialogueForm, confirmer, ROLES, TOURNEES } from "../core.js";
 import { addDays, diffDays } from "../../schedule.js";
 
 const STATUTS = { prevu: "Prévu", fait: "Fait", annule: "Annulé" };
@@ -14,9 +14,96 @@ export const soignants = () => ctx.profils.filter((p) => p.actif && ["admin", "i
   .sort((a, b) => nomProfil(a.user_id).localeCompare(nomProfil(b.user_id)));
 const libSoignant = (p) => `${nomProfil(p.user_id)}${p.role === "admin" ? " (administrateur · infirmier)" : ""}`;
 
-let semaine = null, filtre = null;
+let semaine = null, filtre = null, vue = "planning", mois = null, empSel = null;
+
+const onglets = () => `<div class="seg" role="tablist">
+  <button class="${vue === "planning" ? "on" : ""}" data-vue="planning">Planning des tournées</button>
+  <button class="${vue === "passages" ? "on" : ""}" data-vue="passages">Passages ponctuels</button></div>`;
 
 export async function afficher(el, param) {
+  if (param === "passages" || param === "planning") vue = param;
+  if (vue === "planning") return afficherPlanning(el);
+  return afficherPassages(el, param);
+}
+
+// ---------- Planning mensuel des tournées ----------
+const nbJours = (m) => { const [y, mo] = m.split("-").map(Number); return new Date(Date.UTC(y, mo, 0)).getUTCDate(); };
+const libMois = (m) => new Date(m + "-15T12:00").toLocaleDateString("fr-BE", { month: "long", year: "numeric" });
+const decalerMois = (m, n) => { const [y, mo] = m.split("-").map(Number); const d = new Date(Date.UTC(y, mo - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+const prenomCourt = (id) => { const p = ctx.profils.find((x) => x.user_id === id); return p ? (p.prenom || p.nom || p.email) : "?"; };
+
+async function afficherPlanning(el) {
+  mois ||= today().slice(0, 7);
+  const n = nbJours(mois), debut = `${mois}-01`, fin = `${mois}-${String(n).padStart(2, "0")}`;
+  const plan = ok(await sb.from("planning").select("*").gte("jour", debut).lte("jour", fin));
+  const equipe = soignants();
+  if (planifie() && (!empSel || !equipe.some((p) => p.user_id === empSel))) empSel = equipe[0]?.user_id || null;
+  const jours = [...Array(n)].map((_, i) => `${mois}-${String(i + 1).padStart(2, "0")}`);
+  const auj = today();
+  const libJour = (j) => new Date(j + "T12:00").toLocaleDateString("fr-BE", { weekday: "short", day: "numeric" });
+  const weekend = (j) => [0, 6].includes(new Date(j + "T12:00").getDay());
+  const T = Object.keys(TOURNEES);
+
+  el.innerHTML = `
+    <h1 class="titre">Agenda</h1>
+    ${onglets()}
+    <div class="row between" style="margin:10px 0">
+      <button class="ghost small" data-mois="-1" aria-label="Mois précédent">← Préc.</button>
+      <b style="text-transform:capitalize">${esc(libMois(mois))}</b>
+      <button class="ghost small" data-mois="1" aria-label="Mois suivant">Suiv. →</button>
+    </div>
+    ${planifie() ? `
+    <details class="card" open><summary><b>Encoder le planning d'un employé</b></summary>
+      <p class="muted small">1. Choisis l'employé. 2. Coche ses jours de présence dans la ou les tournées. 3. Enregistre.</p>
+      <div class="seg" style="flex-wrap:wrap">${equipe.map((p) => `<button class="${empSel === p.user_id ? "on" : ""}" data-emp="${p.user_id}">${esc(libSoignant(p))}</button>`).join("")}</div>
+      ${empSel ? `<form id="grille" class="scroll"><table class="cmp planning">
+        <thead><tr><th>Jour</th>${T.map((t) => `<th><button type="button" class="link" data-col="${t}" title="Cocher ou décocher tout le mois">${esc(TOURNEES[t])}</button></th>`).join("")}</tr></thead>
+        <tbody>${jours.map((j) => `<tr class="${weekend(j) ? "we" : ""}${j === auj ? " auj" : ""}"><th>${esc(libJour(j))}</th>${T.map((t) =>
+          `<td><input type="checkbox" aria-label="${esc(libJour(j))} ${esc(TOURNEES[t])}" data-j="${j}" data-t="${t}" ${plan.some((x) => x.jour === j && x.tournee === t && x.employe_id === empSel) ? "checked" : ""}></td>`).join("")}</tr>`).join("")}</tbody>
+      </table>
+      <div class="sticky-actions row end"><button class="primary big" id="savePlan">ENREGISTRER LE PLANNING</button></div></form>` : `<p class="muted">Aucun infirmier actif.</p>`}
+    </details>` : `<p class="muted">Ton planning du mois et celui de l'équipe. Tu reçois chaque matin à 6 h les soins des patients de ta tournée.</p>`}
+
+    <h2>Vue du mois</h2>
+    <div class="scroll"><table class="cmp planning vue">
+      <thead><tr><th>Jour</th>${T.map((t) => `<th>${esc(TOURNEES[t])}</th>`).join("")}</tr></thead>
+      <tbody>${jours.map((j) => `<tr class="${weekend(j) ? "we" : ""}${j === auj ? " auj" : ""}"><th>${esc(libJour(j))}</th>${T.map((t) => {
+        const qui = plan.filter((x) => x.jour === j && x.tournee === t).map((x) => x.employe_id);
+        return `<td class="${qui.length ? "" : "vide"}">${qui.map((id) => `<span class="${id === ctx.user.id ? "moi" : ""}">${esc(prenomCourt(id))}</span>`).join("<br>") || "—"}</td>`;
+      }).join("")}</tr>`).join("")}</tbody></table></div>`;
+
+  el.querySelector("#savePlan")?.closest("form")?.addEventListener("submit", (e) => e.preventDefault());
+  el.onclick = async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    try {
+      if (b.dataset.vue) { vue = b.dataset.vue; return afficher(el); }
+      if (b.dataset.mois) { mois = decalerMois(mois, Number(b.dataset.mois)); return afficherPlanning(el); }
+      if (b.dataset.emp) { empSel = b.dataset.emp; return afficherPlanning(el); }
+      if (b.dataset.col) {
+        const cs = [...el.querySelectorAll(`#grille input[data-t="${b.dataset.col}"]`)];
+        const tout = cs.every((c) => c.checked);
+        cs.forEach((c) => c.checked = !tout);
+        return;
+      }
+      if (b.id === "savePlan") {
+        e.preventDefault();
+        b.disabled = true;
+        const voulu = [...el.querySelectorAll("#grille input:checked")].map((c) => `${c.dataset.j}|${c.dataset.t}`);
+        const actuel = plan.filter((x) => x.employe_id === empSel);
+        const aAjouter = voulu.filter((k) => !actuel.some((x) => `${x.jour}|${x.tournee}` === k)).map((k) => { const [jour, tournee] = k.split("|"); return { jour, tournee, employe_id: empSel }; });
+        const aRetirer = actuel.filter((x) => !voulu.includes(`${x.jour}|${x.tournee}`)).map((x) => x.id);
+        if (aAjouter.length) ok(await sb.from("planning").insert(aAjouter));
+        if (aRetirer.length) ok(await sb.from("planning").delete().in("id", aRetirer));
+        toast(aAjouter.length || aRetirer.length ? `Planning de ${prenomCourt(empSel)} enregistré` : "Aucun changement");
+        return afficherPlanning(el);
+      }
+    } catch (err) { b.disabled = false; erreur(err); }
+  };
+}
+
+// ---------- Passages ponctuels (fonction d'origine conservée) ----------
+async function afficherPassages(el, param) {
   if (param && /^\d{4}-\d{2}-\d{2}$/.test(param)) semaine = lundi(param);
   semaine ||= lundi(today());
   if (filtre === null) filtre = planifie() ? "tous" : ctx.user.id;
@@ -32,6 +119,7 @@ export async function afficher(el, param) {
 
   el.innerHTML = `
     <h1 class="titre">Agenda</h1>
+    ${onglets()}
     <p class="muted">${planifie() ? "Encode les passages de chaque employé. La personne concernée et l'administrateur reçoivent un rappel à 6 h le jour même."
       : "Tes passages planifiés. Tu reçois un rappel à 6 h le jour même."}</p>
     ${planifie() ? `<button id="add" class="btn primary block">+ Ajouter un passage</button>` : ""}
@@ -72,11 +160,12 @@ export async function afficher(el, param) {
     const b = e.target.closest("button");
     if (!b) return;
     try {
-      if (b.dataset.sem) { semaine = b.dataset.sem === "0" ? lundi(auj) : addDays(semaine, Number(b.dataset.sem)); return afficher(el); }
-      if (b.dataset.f) { filtre = b.dataset.f; return afficher(el); }
-      if (b.id === "add") { if (await formulaire(null, patients, equipe)) afficher(el); return; }
-      if (b.dataset.fait) { ok(await sb.from("agenda").update({ statut: "fait" }).eq("id", b.dataset.fait)); toast("Passage marqué comme fait"); return afficher(el); }
-      if (b.dataset.edit) { if (await formulaire(rdv.find((a) => a.id === b.dataset.edit), patients, equipe)) afficher(el); }
+      if (b.dataset.vue) { vue = b.dataset.vue; return afficher(el); }
+      if (b.dataset.sem) { semaine = b.dataset.sem === "0" ? lundi(auj) : addDays(semaine, Number(b.dataset.sem)); return afficherPassages(el); }
+      if (b.dataset.f) { filtre = b.dataset.f; return afficherPassages(el); }
+      if (b.id === "add") { if (await formulaire(null, patients, equipe)) afficherPassages(el); return; }
+      if (b.dataset.fait) { ok(await sb.from("agenda").update({ statut: "fait" }).eq("id", b.dataset.fait)); toast("Passage marqué comme fait"); return afficherPassages(el); }
+      if (b.dataset.edit) { if (await formulaire(rdv.find((a) => a.id === b.dataset.edit), patients, equipe)) afficherPassages(el); }
     } catch (err) { erreur(err); }
   };
 }

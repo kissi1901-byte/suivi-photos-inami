@@ -1,4 +1,4 @@
-// Rappels quotidiens (pg_cron, 6 h heure de Bruxelles, avec l'agenda du jour) et notification de test.
+// Rappels quotidiens (pg_cron, 6 h heure de Bruxelles, avec l'agenda et les tournées du jour) et notification de test.
 // Crée les notifications dans l'application et envoie un récapitulatif push à chaque membre de l'équipe.
 // Aucun document médical n'est envoyé : seulement des rappels internes.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
@@ -57,22 +57,27 @@ Deno.serve(async (req) => {
   const today = aujourdHui();
 
   await admin.rpc("recalculer_toutes_obligations");
-  const [{ data: profils }, { data: obl }, { data: comms }, { data: patients }, { data: plaies }, { data: rappels }, { data: subs }, { data: agenda }] = await Promise.all([
+  const [{ data: profils }, { data: obl }, { data: comms }, { data: patients }, { data: plaies }, { data: rappels }, { data: subs }, { data: agenda }, { data: planning }] = await Promise.all([
     admin.from("profils").select("*").eq("actif", true).in("role", ["admin", "infirmier", "secretariat"]),
     admin.from("v_obligations").select("*").in("statut", ["en_retard", "a_realiser", "a_venir"]),
     admin.from("communications").select("id,plaie_id,patient_id,motif,statut"),
-    admin.from("patients").select("id,nom,prenom,archive,medecin_traitant_id,medecin_plaie_id,infirmier_responsable_id"),
+    admin.from("patients").select("id,nom,prenom,archive,medecin_traitant_id,medecin_plaie_id,infirmier_responsable_id,tournee"),
     admin.from("plaies").select("id,patient_id,localisation,date_fin,archive,type_plaie"),
     admin.from("rappels").select("*").eq("fait", false).lte("date_rappel", today),
     admin.from("push_subscriptions").select("*"),
     admin.from("agenda").select("*").eq("date_rdv", today).eq("statut", "prevu").order("heure", { nullsFirst: false }),
+    admin.from("planning").select("*").eq("jour", today),
   ]);
   const pat = new Map((patients || []).map((p) => [p.id, p]));
   const pl = new Map((plaies || []).map((w) => [w.id, w]));
   const actif = (pid: string) => pat.get(pid) && !pat.get(pid)!.archive;
-  // Patients suivis par un soignant : son patient attitré, ou tous si aucun responsable
+  // Tournées du jour : le soignant planifié (ou son remplaçant) reçoit les patients de sa tournée.
+  const TOURNEES: Record<string, string> = { marche_matin: "Marche matin", marche_soir: "Marche soir", cine_matin: "Ciné matin", cine_soir: "Ciné soir" };
+  const surTournee = (t: string) => (planning || []).filter((x) => x.tournee === t).map((x) => x.employe_id);
+  // Sinon (patient sans tournée, ou tournée sans personne aujourd'hui) : son infirmier attitré, ou tous si aucun ; l'administrateur voit tout
   const concerne = (u: { user_id: string; role: string }, pid: string) => {
     const p = pat.get(pid);
+    if (p?.tournee && surTournee(p.tournee).length) return surTournee(p.tournee).includes(u.user_id);
     return u.role === "admin" || !p?.infirmier_responsable_id || p.infirmier_responsable_id === u.user_id;
   };
 
@@ -82,6 +87,21 @@ Deno.serve(async (req) => {
   let total = 0, notifs = 0;
   for (const u of profils || []) {
     const items: Notif[] = [];
+    // Tournée du jour du soignant
+    const mesTournees = (planning || []).filter((x) => x.employe_id === u.user_id).map((x) => x.tournee);
+    if (mesTournees.length) {
+      const pats = (patients || []).filter((p) => !p.archive && p.tournee && mesTournees.includes(p.tournee));
+      const aSoigner = new Set((obl || []).filter((o) => o.nature !== "communication" && diffDays(o.date_prevue, today) <= 0 && pats.some((p) => p.id === o.patient_id)).map((o) => o.patient_id));
+      items.push({ titre: `Tournée du jour : ${mesTournees.map((t) => TOURNEES[t]).join(" + ")}`,
+        corps: `${pats.length} patient(s)${aSoigner.size ? `, dont ${aSoigner.size} avec photo/soin de plaie à faire` : ""}`, lien: "#/tableau" });
+    }
+    if (u.role === "admin") {
+      for (const t of Object.keys(TOURNEES)) {
+        if (surTournee(t).length) continue;
+        const n = new Set((obl || []).filter((o) => o.nature !== "communication" && diffDays(o.date_prevue, today) <= 0 && pat.get(o.patient_id)?.tournee === t && actif(o.patient_id)).map((o) => o.patient_id)).size;
+        if (n) items.push({ titre: `${TOURNEES[t]} : personne de planifié aujourd'hui`, corps: `${n} patient(s) avec un soin de plaie à faire`, lien: "#/agenda/planning" });
+      }
+    }
     // Agenda : chaque employé reçoit ses passages du jour ; l'administrateur reçoit en plus le planning de toute l'équipe
     const miens = (agenda || []).filter((a) => a.employe_id === u.user_id);
     if (miens.length) items.push({ titre: `Agenda : ${miens.length} passage(s) aujourd'hui`,

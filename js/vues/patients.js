@@ -1,5 +1,5 @@
 // Étape 2 – Gestion des patients (liste, recherche, création)
-import { sb, ok, esc, toast, erreur, dialogueForm, nomPatient, nomMedecin, ctx, peutSoigner, estSecretariat, today, fmt, pastille } from "../core.js";
+import { sb, ok, esc, toast, erreur, dialogueForm, nomPatient, nomMedecin, ctx, peutSoigner, estSecretariat, today, fmt, pastille, TOURNEES } from "../core.js";
 import { chargerTout, manquesPatient, manquesPlaie, plaieActive } from "../donnees.js";
 import { formulaireMedecin } from "./medecins.js";
 
@@ -22,6 +22,7 @@ export function champsPatient(medecins, profils) {
       help: "Peut être identique au médecin traitant." },
     { type: "html", html: `<div class="row"><button type="button" class="small" id="memeMed">Identique au médecin traitant</button><button type="button" class="small" id="nouvMed">+ Nouveau médecin</button></div>` },
     { type: "titre", label: "Suivi" },
+    { id: "tournee", label: "Tournée habituelle", type: "radio", options: TOURNEES, help: "Le soignant planifié sur cette tournée reçoit les rappels de ce patient." },
     { id: "infirmier_responsable_id", label: "Infirmier responsable", type: "select", options: infs, vide: "—" },
     { id: "commentaires", label: "Commentaires administratifs", type: "textarea" },
   ];

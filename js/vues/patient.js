@@ -1,5 +1,5 @@
 // Étape 2 – Fiche individuelle du patient
-import { sb, ok, esc, toast, erreur, dialogueForm, confirmer, nomPatient, nomMedecin, nomProfil, ctx, peutSoigner, estAdmin, today, fmt, fmtD, pastille, TYPES_PLAIE } from "../core.js";
+import { sb, ok, esc, toast, erreur, dialogueForm, confirmer, nomPatient, nomMedecin, nomProfil, ctx, peutSoigner, estAdmin, today, fmt, fmtD, pastille, TYPES_PLAIE, TOURNEES } from "../core.js";
 import { chargerRegles, categorie, plaieActive, manquesPatient, manquesPlaie } from "../donnees.js";
 import { formulairePatient } from "./patients.js";
 import { formulairePlaie } from "./plaies.js";
@@ -42,6 +42,9 @@ export async function afficher(el, id) {
     ${alertes.map((o) => `<div class="alerte ${o.statut === "en_retard" ? "red" : "orange"}"><a class="corps" href="#/plaie/${o.plaie_id}">
       <b>${esc(plaies.find((w) => w.id === o.plaie_id)?.localisation || "Plaie")}</b> · ${esc(o.libelle)}<br><small>${fmt(o.date_prevue)} · ${o.statut === "en_retard" ? "en retard" : "à réaliser"}</small></a></div>`).join("")}
 
+    ${peutSoigner() && !p.archive && plaies.some(plaieActive) ? plaies.filter(plaieActive).map((w) =>
+      `<a class="btn cam-btn big" href="#/soin/${w.id}">PHOTO ET SOIN${plaies.filter(plaieActive).length > 1 ? ` · ${esc(w.localisation || "plaie")}` : ""}</a>`).join("") : ""}
+
     <h2>Plaies</h2>
     ${plaies.map((w) => {
       const o = obligations.filter((x) => x.plaie_id === w.id && ["en_retard", "a_realiser", "a_venir"].includes(x.statut))[0];
@@ -61,6 +64,7 @@ export async function afficher(el, id) {
       <dt>Téléphone</dt><dd>${p.telephone ? `<a href="tel:${esc(p.telephone)}">${esc(p.telephone)}</a>` : "—"}</dd>
       <dt>N° de dossier</dt><dd>${esc(p.numero_dossier || "—")}</dd>
       <dt>Début de prise en charge</dt><dd>${fmtD(p.date_debut_pec) || "—"}</dd>
+      <dt>Tournée</dt><dd>${esc(TOURNEES[p.tournee] || "Non attribuée")}</dd>
       <dt>Infirmier responsable</dt><dd>${esc(nomProfil(p.infirmier_responsable_id) || "—")}</dd>
       <dt>Commentaires</dt><dd>${esc(p.commentaires || "—")}</dd>
     </dl>
@@ -69,7 +73,7 @@ export async function afficher(el, id) {
     <ul class="timeline">${pecs.map((x) => `<li><span class="d">${fmtD(x.debut)} → ${x.fin ? fmtD(x.fin) : "en cours"}</span><span>${esc(x.motif_fin || "")}</span></li>`).join("") || "<li>—</li>"}</ul>`;
 
   el.querySelector("#addPlaie")?.addEventListener("click", async () => {
-    try { const w = await formulairePlaie(p.id); if (w) location.hash = `#/plaie/${w.id}`; } catch (e) { erreur(e); }
+    try { const w = await formulairePlaie(p.id); if (w) location.hash = `#/soin/${w.id}`; } catch (e) { erreur(e); }
   });
   el.querySelector("#edit")?.addEventListener("click", async () => {
     try { if (await formulairePatient(p, medecins, ctx.profils)) afficher(el, id); } catch (e) { erreur(e); }

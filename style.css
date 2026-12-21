@@ -178,3 +178,10 @@ dialog::backdrop{background:#0009}
 [hidden]{display:none!important}
 .time-h{grid-column:1/-1;margin:12px 0 0;color:var(--blue);font-size:15px;border-left:4px solid var(--blue);padding-left:8px}
 .t-blue{color:var(--blue)}
+table.planning td{text-align:center;min-width:58px;padding:4px}table.planning th{font-size:13px;padding:4px}table.planning thead .link{min-height:32px;font-size:13px;padding:0}
+table.planning input[type=checkbox]{width:26px;height:26px}
+table.planning tr.we th,table.planning tr.we td{background:var(--soft)}
+table.planning tr.auj th{color:var(--blue)}
+table.planning.vue td{font-size:13px}
+table.planning.vue td.vide{color:var(--muted,#888)}
+table.planning.vue .moi{font-weight:700;color:var(--blue)}

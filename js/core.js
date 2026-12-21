@@ -37,6 +37,7 @@ export const MOTIFS = { debut: "Signalement du début des soins", prolongation: 
 export const STATUTS_COMM = { a_preparer: "À préparer", attente_secretariat: "En attente du secrétariat", a_corriger: "À corriger", verifie: "Vérifié", transmis: "Transmis via CareConnect" };
 export const STATUTS_OBL = { a_realiser: "À réaliser", a_venir: "À venir", en_retard: "En retard", realise: "Réalisé", non_applicable: "Non applicable (justifié)", justifie: "Non réalisé – justifié" };
 export const JUSTIFS = { non_applicable: "Non applicable", refus_patient: "Refus du patient", impossibilite_technique: "Impossibilité technique", impossibilite_clinique: "Impossibilité clinique", autre: "Autre motif justifié" };
+export const TOURNEES = { marche_matin: "Marche matin", marche_soir: "Marche soir", cine_matin: "Ciné matin", cine_soir: "Ciné soir" };
 export const ROLES = { admin: "Administrateur", infirmier: "Infirmier", secretariat: "Secrétariat", en_attente: "En attente de validation" };
 
 // Couleur d'un statut : rouge (dépassé), orange (proche), vert (à jour), bleu (info / action)

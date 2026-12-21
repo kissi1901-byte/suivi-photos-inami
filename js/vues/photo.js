@@ -3,7 +3,7 @@ import { sb, ok, esc, toast, erreur, nomPatient, nomProfil, ctx, peutSoigner, es
 import { chargerTout, plaieActive } from "../donnees.js";
 import { jour } from "../../schedule.js";
 
-const CONSIGNES = [
+export const CONSIGNES = [
   "Bonne mise au point (photo nette)",
   "Éclairage suffisant, sans flash direct ni contre-jour",
   "Peau environnante visible autour de la plaie",
@@ -12,9 +12,9 @@ const CONSIGNES = [
   "Règle de mesure placée à côté de la plaie lorsque c'est nécessaire",
 ];
 
-const dateLocale = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const dateLocale = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-async function lireExif(file) {
+export async function lireExif(file) {
   try {
     const { default: exifr } = await import("../../vendor/exifr-7.1.3.lite.esm.js");
     const x = await exifr.parse(file, ["DateTimeOriginal", "CreateDate"]);
@@ -23,7 +23,7 @@ async function lireExif(file) {
   } catch { return null; }
 }
 
-async function vignette(file, taille = 480) {
+export async function vignette(file, taille = 480) {
   try {
     const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
     const r = Math.min(1, taille / Math.max(bmp.width, bmp.height));
@@ -181,11 +181,11 @@ async function choisirPlaie(el) {
     const o = d.obligations.find((x) => x.plaie_id === w.id && x.nature === "photo" && ["en_retard", "a_realiser", "a_venir"].includes(x.statut));
     return { w, p, o, rang: o ? { en_retard: 0, a_realiser: 1, a_venir: 2 }[o.statut] : 3 };
   }).sort((a, b) => a.rang - b.rang || (a.o?.date_prevue || "").localeCompare(b.o?.date_prevue || ""));
-  el.innerHTML = `<h1 class="titre">Prise de photos</h1><p class="muted">Choisis la plaie à photographier. La photo sera automatiquement associée au patient et à la plaie.</p>
+  el.innerHTML = `<h1 class="titre">Soin de plaie</h1><p class="muted">Choisis la plaie : photo, évaluation et soins réalisés s'enregistrent en une seule fois.</p>
     <input id="q" type="search" placeholder="Rechercher un patient" aria-label="Rechercher un patient"><div id="liste"></div>`;
   const rendu = (q = "") => {
     el.querySelector("#liste").innerHTML = lignes.filter((x) => !q || nomPatient(x.p).toLowerCase().includes(q)).map(({ w, p, o }) =>
-      `<a class="item ${o?.statut === "en_retard" ? "late" : o?.statut === "a_realiser" ? "today" : ""}" href="#/photo/${w.id}"><div>
+      `<a class="item ${o?.statut === "en_retard" ? "late" : o?.statut === "a_realiser" ? "today" : ""}" href="#/soin/${w.id}"><div>
         <div class="who">${esc(nomPatient(p))}</div><div class="what">${esc(w.localisation || "Plaie")} · J${jour(w, today())}</div>
         <div>${o ? pastille(o.statut, `Photo ${o.statut === "en_retard" ? "en retard" : "le " + fmt(o.date_prevue)}`) : ""}</div></div></a>`).join("")
       || `<p class="empty">Aucune plaie en cours. Ajoute une plaie depuis la fiche d'un patient.</p>`;

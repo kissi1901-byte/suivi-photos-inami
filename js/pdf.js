@@ -320,3 +320,109 @@ export async function genererPdfPhoto({ p, w, mt, o, fichier, quand, commentaire
   doc.text("Document confidentiel – données de santé. À transmettre par un canal sécurisé (eHealthBox / CareConnect).", M, 290);
   return doc.output("blob");
 }
+
+// Rapport d'un soin (parcours terrain) : soin du jour, son évaluation et ses photos,
+// avec ou sans l'historique de la plaie selon le choix de l'administrateur.
+export async function genererPdfSoin({ p, mt, w, soin, ev, evPrec, photos, evaluations, soinsPrec, photosPrec, auteur, historique }) {
+  const { jsPDF } = await chargerJsPdf();
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const W = 210, M = 15, L = W - 2 * M;
+  const BLEU = [21, 101, 192], VERT = [46, 125, 50], GRIS = [90, 102, 112];
+  let y = M;
+  const saut = (h = 10) => { if (y + h > 280) { doc.addPage(); y = M; } };
+  const titre = (t) => { saut(14); y += 3; doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(...BLEU); doc.text(t, M, y); y += 2; doc.setDrawColor(...BLEU); doc.line(M, y, W - M, y); y += 6; doc.setTextColor(20); };
+  const ligne = (k, v) => {
+    doc.setFontSize(10);
+    const lines = doc.splitTextToSize(String(v ?? "—") || "—", L - 50);
+    saut(lines.length * 5 + 1);
+    doc.setFont("helvetica", "bold"); doc.text(k, M, y);
+    doc.setFont("helvetica", "normal"); doc.text(lines, M + 50, y);
+    y += lines.length * 5 + 1;
+  };
+  const photo = async (f) => {
+    try {
+      const im = await imagePourPdf(f.storage_path);
+      const lw = Math.min(L, 120), lh = lw * (im.h / im.w);
+      const h = Math.min(lh, 140), wd = h * (im.w / im.h);
+      saut(h + 12);
+      doc.addImage(im.url, "JPEG", M, y, wd, h); y += h + 4;
+      doc.setFontSize(9); doc.setTextColor(...GRIS);
+      doc.text(`Photo du ${fmtD(f.date_photo)}${f.prise_le ? ` – prise de vue ${fmtDT(f.prise_le)}` : ""} – J${jour(w, f.date_photo)}${f.qualite && f.qualite !== "ok" ? ` – ${f.qualite}` : ""}`, M, y);
+      y += 8; doc.setTextColor(20);
+    } catch { ligne(`Photo du ${fmtD(f.date_photo)}`, "Impossible de l'intégrer (fichier non disponible)."); }
+  };
+
+  try {
+    const logo = await fetch(new URL("../logo-256.png", import.meta.url)).then((r) => r.blob()).then(blobVersDataUrl);
+    doc.addImage(logo, "PNG", W - M - 24, M - 4, 24, 24);
+  } catch { /* logo facultatif */ }
+  doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(...VERT);
+  doc.text("Rapport de soin de plaie", M, y + 4);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...GRIS);
+  doc.text(`Préparé le ${fmtDT(new Date().toISOString())} par ${auteur}${historique ? " – avec historique" : ""}`, M, y + 11);
+  y += 24; doc.setTextColor(20);
+
+  titre("Patient");
+  ligne("Nom et prénom", nomPatient(p));
+  ligne("Date de naissance", fmtD(p.date_naissance) || "—");
+  ligne("Adresse", p.adresse || "—");
+  ligne("N° de dossier", p.numero_dossier || "—");
+  ligne("Médecin traitant", mt ? `${nomMedecin(mt)}${mt.inami ? ` (INAMI ${mt.inami})` : ""}` : "Non renseigné");
+
+  titre("Plaie");
+  ligne("Localisation", w.localisation);
+  ligne("Type de plaie", (TYPES_PLAIE[w.type_plaie] || "—") + (w.type_plaie_autre ? ` – ${w.type_plaie_autre}` : ""));
+  ligne("Début des soins (J1)", fmtD(w.date_debut));
+  ligne("Catégorie", w.type === "complexe" ? "Complexe d'emblée" : "Simple (complexe à partir de J22 si les soins se poursuivent)");
+
+  titre(`Soin du ${fmtD(soin.date_soin)} (J${jour(w, soin.date_soin)})`);
+  ligne("Infirmier", nomProfil(soin.infirmier_id) || "—");
+  if (soin.heure) ligne("Heure", soin.heure.slice(0, 5));
+  ligne("Type de passage", soin.type_soin === "surveillance" ? "Surveillance sans changement de pansement" : "Changement de pansement");
+  ligne("Produits utilisés", soin.produits || "—");
+  ligne("Type de pansement", soin.type_pansement || "—");
+  ligne("Traitements appliqués", soin.traitements || "—");
+  if (soin.commentaires) ligne("Commentaires", soin.commentaires);
+
+  titre("Évaluation de la plaie");
+  if (ev) {
+    ligne("Dimensions", dims(ev) + (surface(ev) != null ? ` – surface ${surface(ev)} cm²` : ""));
+    ligne("T – Tissu", `granulation ${ev.granulation_pct ?? "?"} %, fibrine ${ev.fibrine_pct ?? "?"} %, nécrose ${ev.necrose_pct ?? "?"} %`);
+    ligne("I – Infection", `${ev.infection || "—"} ; odeur ${ev.odeur == null ? "non précisée" : ev.odeur ? "présente" : "absente"}`);
+    ligne("M – Humidité", `exsudat ${(EXSUDAT[ev.exsudat] || "non précisé").toLowerCase()}`);
+    ligne("E – Berges", `${ev.berges || "—"} ; peau périphérique : ${ev.peau_peri || "—"}`);
+    ligne("Douleur", ev.douleur != null ? `${ev.douleur}/10` : "—");
+    ligne("Évolution", texteEvolution(ev, evPrec));
+    if (ev.commentaires) ligne("Commentaires", ev.commentaires);
+  } else ligne("Évaluation", "Pas d'évaluation encodée lors de ce soin.");
+
+  if (photos.length) { titre("Photographies du soin"); for (const f of photos) await photo(f); }
+
+  if (historique) {
+    if (evaluations.length > 1) {
+      titre("Historique et évolution de la plaie");
+      doc.setFontSize(9); saut(6); doc.setFont("helvetica", "bold");
+      ["Date", "Dimensions", "Surface", "Évolution"].forEach((h, i) => doc.text(h, M + [0, 28, 95, 125][i], y)); y += 5;
+      doc.setFont("helvetica", "normal");
+      for (const e of evaluations) {
+        saut(5);
+        doc.text(fmtD(e.date_eval), M, y); doc.text(dims(e), M + 28, y);
+        doc.text(surface(e) != null ? `${surface(e)} cm²` : "—", M + 95, y); doc.text(EVOLUTION[e.evolution] || "—", M + 125, y); y += 5;
+      }
+      y += 2;
+    }
+    if (soinsPrec.length) {
+      titre("Soins précédents");
+      for (const s of soinsPrec.slice(0, 12)) ligne(fmtD(s.date_soin), [s.type_soin === "surveillance" ? "Surveillance" : "Changement de pansement", s.type_pansement, s.produits].filter(Boolean).join(" – "));
+    }
+    if (photosPrec.length) { titre("Photographies précédentes"); for (const f of photosPrec.slice(0, 4)) await photo(f); }
+  }
+
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i); doc.setFontSize(8); doc.setTextColor(...GRIS);
+    doc.text("Document confidentiel – données de santé. À transmettre par un canal sécurisé (eHealthBox / CareConnect).", M, 290);
+    doc.text(`${nomPatient(p)} – page ${i}/${n}`, W - M, 286, { align: "right" });
+  }
+  return doc.output("blob");
+}

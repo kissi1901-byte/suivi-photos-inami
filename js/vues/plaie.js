@@ -85,7 +85,7 @@ export async function afficher(el, id) {
     <small>Prévue ${fmt(o.date_prevue)} (J${jour(w, o.date_prevue)})${o.date_realisee ? ` · réalisée ${fmt(o.date_realisee)}${o.realise_en_retard ? " (en retard)" : ""}` : ""}</small>
     ${o.justification_type ? `<br><small>${esc(JUSTIFS[o.justification_type])} : ${esc(o.justification_texte || "")} — ${esc(nomProfil(o.justifie_par))}</small>` : ""}</div>
     <div class="row">${pastille(o.statut, STATUTS_OBL[o.statut])}
-      ${soignant && !o.date_realisee && o.nature === "photo" && ["en_retard", "a_realiser"].includes(o.statut) ? `<a class="btn primary small" href="#/photo/${w.id}">Prendre la photo</a>` : ""}
+      ${soignant && !o.date_realisee && o.nature === "photo" && ["en_retard", "a_realiser"].includes(o.statut) ? `<a class="btn primary small" href="#/soin/${w.id}">Prendre la photo</a>` : ""}
       ${o.communication_id ? `<a class="btn small" href="#/communication/${o.communication_id}">Communication</a>` : ""}
       ${soignant && !o.date_realisee && o.nature === "avis" ? `<button class="small" data-act="avis">Enregistrer l'avis</button>` : ""}
       ${soignant && !o.date_realisee ? `<button class="small ghost" data-act="justif" data-id="${o.id}">${o.justification_type ? "Modifier la justification" : "Non réalisable…"}</button>` : ""}</div></li>`;
@@ -156,7 +156,8 @@ export async function afficher(el, id) {
       <h3>Soins réalisés</h3>
       <ul class="timeline">${soins.map((s) => `<li><span class="d">${fmtD(s.date_soin)}${s.heure ? " " + s.heure.slice(0, 5) : ""} · J${jour(w, s.date_soin)}</span>
         <span>${s.type_soin === "surveillance" ? "Surveillance" : "Changement de pansement"}${[s.type_pansement, s.produits, s.traitements].filter(Boolean).length ? " · " + esc([s.type_pansement, s.produits, s.traitements].filter(Boolean).join(" · ")) : ""}
-        ${s.commentaires ? `<br><small>${esc(s.commentaires)}</small>` : ""}<br><small class="muted">${esc(nomProfil(s.infirmier_id))}</small></span></li>`).join("") || "<li>Aucun soin encodé.</li>"}</ul>`,
+        ${s.commentaires ? `<br><small>${esc(s.commentaires)}</small>` : ""}<br><small class="muted">${esc(nomProfil(s.infirmier_id))}</small>
+        ${estAdmin() ? `<br><button class="small" data-act="rapport" data-soin="${s.id}">GÉNÉRER LE PDF${s.rapport_statut === "genere" ? " (déjà généré)" : ""}</button>` : ""}</span></li>`).join("") || "<li>Aucun soin encodé.</li>"}</ul>`,
 
     communications: () => `
       ${soignant ? `<button class="primary" data-act="comm">+ Nouvelle communication</button>` : ""}
@@ -169,7 +170,7 @@ export async function afficher(el, id) {
     <a href="#/patient/${p.id}" class="back">← ${esc(nomPatient(p))}</a>
     <div class="head"><h1 class="titre">${esc(w.localisation || "Plaie")}</h1>
       <p class="muted">${esc(nomPatient(p))} · ${cat === "complexe" ? "plaie complexe" : "plaie simple"}${plaieActive(w) ? ` · J${jour(w, auj)}` : " · soins terminés"}</p></div>
-    ${soignant && plaieActive(w) ? `<a class="btn cam-btn" href="#/photo/${w.id}">PRENDRE UNE PHOTO</a>` : ""}
+    ${soignant && plaieActive(w) ? `<a class="btn cam-btn" href="#/soin/${w.id}">PHOTO ET SOIN</a>` : ""}
     ${manques.length ? `<div class="alerte red"><div class="corps"><b>À compléter</b><br>${manques.map(esc).join("<br>")}</div></div>` : ""}
     ${alertes.map((o) => `<div class="alerte ${o.statut === "en_retard" ? "red" : "orange"}"><div class="corps"><b>${esc(o.libelle)}</b><br><small>${fmt(o.date_prevue)} · ${o.statut === "en_retard" ? "en retard" : "à réaliser"}</small></div></div>`).join("")}
     <div class="seg tabs">${Object.entries(ONGLETS).map(([k, l]) => `<button data-tab="${k}" class="${k === onglet ? "on" : ""}">${l}</button>`).join("")}</div>
@@ -194,6 +195,17 @@ export async function afficher(el, id) {
     try {
       if (b.dataset.voir) return voirPhoto(photos.find((f) => f.id === b.dataset.voir), w, evaluations, recharger);
       const act = b.dataset.act;
+      if (act === "rapport") {
+        const d = ouvrirDialogue(`<h2>Rapport PDF du soin</h2>
+          <label class="radio"><input type="checkbox" id="hist"> Inclure l'historique de la plaie (évaluations précédentes et évolution)</label>
+          <div class="row end"><button class="ghost" data-close>Annuler</button><button id="go" class="primary">GÉNÉRER LE PDF</button></div>`);
+        d.querySelector("#go").onclick = async () => {
+          const g = d.querySelector("#go"); g.disabled = true; g.textContent = "Préparation…";
+          try { const { telechargerRapport } = await import("./envois.js"); await telechargerRapport(b.dataset.soin, d.querySelector("#hist").checked); d.close(); }
+          catch (err) { erreur(err); g.disabled = false; g.textContent = "GÉNÉRER LE PDF"; }
+        };
+        return;
+      }
       if (act === "modifier") { if (await formulairePlaie(p.id, w)) recharger(); }
       if (act === "terminer" && await confirmer("Marquer la fin des soins pour cette plaie aujourd'hui ?", { ok: "Fin des soins", danger: false })) {
         ok(await sb.from("plaies").update({ date_fin: auj }).eq("id", w.id)); toast("Soins terminés"); recharger();

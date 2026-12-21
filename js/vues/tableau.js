@@ -1,14 +1,16 @@
 // Étape 1 – Tableau de bord
-import { sb, esc, fmt, fmtLong, today, nomPatient, pastille, MOTIFS, STATUTS_COMM, peutSoigner, estAdmin, ctx } from "../core.js";
+import { sb, esc, fmt, fmtLong, today, nomPatient, pastille, MOTIFS, STATUTS_COMM, peutSoigner, estAdmin, ctx, TOURNEES } from "../core.js";
 import { chargerTout, categorie, plaieActive, manquesPatient, manquesPlaie } from "../donnees.js";
 import { diffDays, jour } from "../../schedule.js";
 import { pushOk, pushActif, activerPush } from "../notifications.js";
 
 export async function afficher(el) {
   const { passagesDuJour, hh } = await import("./agenda.js");
-  const [d, nbPdf, passages] = await Promise.all([chargerTout(),
-    estAdmin() ? sb.from("documents").select("id", { count: "exact", head: true }).eq("type", "pdf_photo").then((r) => r.count || 0).catch(() => 0) : 0,
-    passagesDuJour()]);
+  const [d, nbPdf, passages, mesTournees] = await Promise.all([chargerTout(),
+    estAdmin() ? Promise.all([sb.from("documents").select("id", { count: "exact", head: true }).eq("type", "pdf_photo"), sb.from("soins").select("id", { count: "exact", head: true }).eq("rapport_statut", "a_generer")])
+      .then(([a, b]) => (a.count || 0) + (b.count || 0)).catch(() => 0) : 0,
+    passagesDuJour(),
+    peutSoigner() ? sb.from("planning").select("tournee").eq("jour", today()).eq("employe_id", ctx.user.id).then((r) => (r.data || []).map((x) => x.tournee)) : []]);
   const mesPassages = passages.filter((a) => a.employe_id === ctx.user.id);
   const autresPassages = passages.filter((a) => a.employe_id !== ctx.user.id);
   const auj = today();
@@ -39,7 +41,7 @@ export async function afficher(el) {
     const w = plaie(o.plaie_id), p = pat(o.patient_id);
     const delta = diffDays(o.date_prevue, auj);
     const quand = delta < 0 ? `en retard de ${-delta} j` : delta === 0 ? "aujourd'hui" : delta === 1 ? "demain" : `dans ${delta} j`;
-    const action = o.nature === "photo" && peutSoigner() ? `<a class="btn primary small" href="#/photo/${o.plaie_id}">Prendre une photo</a>`
+    const action = o.nature === "photo" && peutSoigner() ? `<a class="btn primary small" href="#/soin/${o.plaie_id}">Photo + soin</a>`
       : o.nature === "communication" && o.communication_id ? `<a class="btn small" href="#/communication/${o.communication_id}">Ouvrir</a>` : "";
     return `<div class="alerte ${o.statut === "en_retard" ? "red" : o.statut === "a_realiser" ? "orange" : "blue"}">
       <a class="corps" href="#/plaie/${o.plaie_id}"><b>${esc(nomPatient(p))}</b> · ${esc(w?.localisation || "Plaie")}<br>
@@ -64,7 +66,18 @@ export async function afficher(el) {
         ${photosDuJour.map(ligneObl).join("")}
         ${peutSoigner() ? `<a class="btn cam-btn" href="#/photo">PRENDRE UNE PHOTO</a>` : ""}`}
     </div>
-    ${nbPdf ? `<a class="alerte orange" href="#/envois"><span class="corps"><b>${nbPdf} PDF de photo à envoyer</b><br><small>Télécharge-les puis supprime-les une fois envoyés</small></span></a>` : ""}
+    ${nbPdf ? `<a class="alerte orange" href="#/envois"><span class="corps"><b>${nbPdf} rapport(s) PDF à générer</b><br><small>Un seul bouton « GÉNÉRER LE PDF » par soin</small></span></a>` : ""}
+    ${mesTournees.length ? (() => {
+      const pats = actifs.filter((p) => p.tournee && mesTournees.includes(p.tournee));
+      return `<h2>Ma tournée aujourd'hui : ${esc(mesTournees.map((t) => TOURNEES[t]).join(" + "))}</h2>
+      ${pats.map((p) => {
+        const ws = d.plaies.filter((w) => w.patient_id === p.id && plaieActive(w));
+        const o = obl.filter((x) => x.patient_id === p.id && x.nature !== "communication" && ["en_retard", "a_realiser"].includes(x.statut) && x.date_prevue <= auj);
+        return `<div class="alerte ${o.some((x) => x.statut === "en_retard") ? "red" : o.length ? "orange" : "green"}"><a class="corps" href="#/patient/${p.id}"><b>${esc(nomPatient(p))}</b>${p.adresse ? `<br><small>${esc(p.adresse)}</small>` : ""}
+          <br><small>${o.length ? esc(o.map((x) => x.libelle).join(" · ")) : ws.length ? "Pas de photo due aujourd'hui" : "Pas de plaie en cours"}</small></a>
+          ${ws.length === 1 ? `<a class="btn primary small" href="#/soin/${ws[0].id}">Photo + soin</a>` : ""}</div>`;
+      }).join("") || `<p class="muted">Aucun patient n'est encore attribué à cette tournée (fiche patient > Tournée).</p>`}`;
+    })() : ""}
     ${mesPassages.length || (ctx.role !== "infirmier" && autresPassages.length) ? `<h2>Agenda du jour</h2>
       ${mesPassages.map((a) => { const p = pat(a.patient_id); return `<a class="alerte ${a.statut === "fait" ? "green" : "blue"}" href="#/agenda"><span class="corps"><b>${esc(hh(a.heure) || "Heure libre")}</b> · ${esc(p ? nomPatient(p) : a.titre)}${p ? ` · ${esc(a.titre)}` : ""}${a.adresse ? `<br><small>${esc(a.adresse)}</small>` : ""}${a.statut === "fait" ? "<br><small>Fait</small>" : ""}</span></a>`; }).join("")}
       ${ctx.role !== "infirmier" && autresPassages.length ? `<a class="alerte blue" href="#/agenda"><span class="corps"><b>Équipe : ${autresPassages.length} autre(s) passage(s) aujourd'hui</b><br><small>Voir l'agenda</small></span></a>` : ""}` : ""}
