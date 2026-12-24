@@ -133,6 +133,16 @@ async function imagePourPdf(path, maxPx = 1400) {
   return { url: cv.toDataURL("image/jpeg", 0.85), w: cv.width, h: cv.height };
 }
 
+// Signature de l'infirmier chef (bannière), ajoutée à la fin de chaque rapport
+async function ajouterSignature(doc, y, M = 15) {
+  try {
+    const img = await fetch(new URL("../signature.jpg", import.meta.url)).then((r) => r.blob()).then(blobVersDataUrl);
+    const w = 120, h = w * 563 / 1000;
+    if (y + h + 4 > 282) { doc.addPage(); y = M; }
+    doc.addImage(img, "JPEG", M, y + 4, w, h);
+  } catch { /* signature facultative */ }
+}
+
 let jsPdfCharge = null;
 function chargerJsPdf() {
   if (window.jspdf) return Promise.resolve(window.jspdf);
@@ -260,6 +270,7 @@ export async function genererPdf(dos, auteur) {
     }
   }
 
+  await ajouterSignature(doc, y, M);
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i); doc.setFontSize(8); doc.setTextColor(...GRIS);
@@ -315,6 +326,8 @@ export async function genererPdfPhoto({ p, w, mt, o, fichier, quand, commentaire
   let wd = L, h = wd * cv.height / cv.width;
   if (h > maxH) { h = maxH; wd = h * cv.width / cv.height; }
   doc.addImage(cv.toDataURL("image/jpeg", 0.88), "JPEG", M + (L - wd) / 2, y, wd, h);
+  await ajouterSignature(doc, y + h, M);
+  doc.setPage(1);
 
   doc.setFontSize(8); doc.setTextColor(...GRIS);
   doc.text("Document confidentiel – données de santé. À transmettre par un canal sécurisé (eHealthBox / CareConnect).", M, 290);
@@ -418,6 +431,7 @@ export async function genererPdfSoin({ p, mt, w, soin, ev, evPrec, photos, evalu
     if (photosPrec.length) { titre("Photographies précédentes"); for (const f of photosPrec.slice(0, 4)) await photo(f); }
   }
 
+  await ajouterSignature(doc, y, M);
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i); doc.setFontSize(8); doc.setTextColor(...GRIS);

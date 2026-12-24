@@ -43,17 +43,11 @@ export async function afficher(el, id) {
           <img data-path="${esc(f.storage_path)}" alt=""><span>${fmtD(f.date_photo)}${f.qualite !== "ok" ? " · " + f.qualite : ""}</span></label>`).join("") || `<p class="t-red">Aucune photo enregistrée. <a href="#/photo/${w.id}">Prendre une photo</a></p>`}</div>
       </fieldset>
       <label>Précision sur le motif<textarea name="motif_texte" rows="2">${esc(c.motif_texte || "")}</textarea></label>
-      <button class="primary" id="gen">Générer l'e-mail et le rapport PDF</button>
+      <button class="primary" id="gen">Générer le rapport PDF</button>
     </form>` : ""}
 
     <h2>Informations à vérifier</h2>
     <ul class="check card">${verifs.map((v) => `<li class="${v.ok ? "t-green" : "t-red"}">${v.ok ? "✓" : "✗"} ${esc(v.label)}</li>`).join("")}</ul>
-
-    <h2>Projet d'e-mail</h2>
-    ${c.email_objet ? `<div class="card">
-      <p><b>Objet :</b> ${esc(c.email_objet)} <button class="small" data-copy="objet">Copier</button></p>
-      <pre class="mail">${esc(c.email_corps)}</pre>
-      <button class="small" data-copy="corps">Copier le texte</button></div>` : `<p class="muted">Pas encore généré.</p>`}
 
     <h2>Documents</h2>
     <div class="card">
@@ -138,8 +132,8 @@ export async function afficher(el, id) {
       const path = `${w.id}/${id}/${Date.now()}.pdf`;
       ok(await sb.storage.from("documents").upload(path, blob, { contentType: "application/pdf" }));
       ok(await sb.from("documents").insert({ communication_id: id, plaie_id: w.id, storage_path: path, nom_fichier: nom }));
-      toast("E-mail et rapport PDF générés"); recharger();
-    } catch (err) { erreur(err); btn.disabled = false; btn.textContent = "Générer l'e-mail et le rapport PDF"; }
+      toast("Rapport PDF généré"); recharger();
+    } catch (err) { erreur(err); btn.disabled = false; btn.textContent = "Générer le rapport PDF"; }
   });
 }
 
